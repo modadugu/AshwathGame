@@ -1,0 +1,58 @@
+name: SkillQuestIOS
+options:
+  bundleIdPrefix: com.skillquest
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+
+targets:
+  SkillQuestIOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: SkillQuestIOS/Sources
+    entitlements:
+      path: SkillQuestIOS/SkillQuestIOS.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.skillquest.playcontrol
+    dependencies:
+      - target: DeviceActivityMonitorExtension
+      - target: ShieldConfigurationExtension
+      - target: ShieldActionExtension
+
+  DeviceActivityMonitorExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Extensions/DeviceActivityMonitor
+    entitlements:
+      path: SkillQuestIOS/SkillQuestIOS.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.skillquest.playcontrol.DeviceActivityMonitor
+
+  ShieldConfigurationExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Extensions/ShieldConfiguration
+    entitlements:
+      path: SkillQuestIOS/SkillQuestIOS.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.skillquest.playcontrol.ShieldConfiguration
+
+  ShieldActionExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Extensions/ShieldAction
+    entitlements:
+      path: SkillQuestIOS/SkillQuestIOS.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.skillquest.playcontrol.ShieldAction

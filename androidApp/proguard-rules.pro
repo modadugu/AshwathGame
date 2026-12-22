@@ -1,0 +1,2 @@
+-keep class com.skillquest.** { *; }
+-dontwarn java.sql.**

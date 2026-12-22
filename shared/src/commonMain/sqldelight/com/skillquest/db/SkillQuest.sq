@@ -1,0 +1,1815 @@
+-- ============================================================================
+-- SkillQuest + PlayControl — On-Device SQLDelight Schema v1
+-- Engine: SQLite (WAL mode, PRAGMA foreign_keys = ON)
+-- Source of Truth: DATABASE_SCHEMA.md v2.1
+-- ============================================================================
+
+-- 3.1 Identity & Family
+CREATE TABLE families (
+    id TEXT NOT NULL PRIMARY KEY,
+    display_name TEXT NOT NULL,
+    timezone TEXT NOT NULL,
+    consent_status TEXT NOT NULL CHECK (consent_status IN ('NOT_REQUIRED_LOCAL', 'PENDING', 'VERIFIED')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE parents (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    display_name TEXT NOT NULL,
+    pin_hash TEXT NOT NULL,
+    pin_failed_attempts INTEGER NOT NULL DEFAULT 0 CHECK (pin_failed_attempts >= 0),
+    pin_locked_until TEXT,
+    is_primary INTEGER NOT NULL DEFAULT 1 CHECK (is_primary IN (0, 1)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (family_id, display_name)
+);
+
+CREATE INDEX idx_parents_family ON parents(family_id);
+
+CREATE TABLE children (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    display_name TEXT NOT NULL,
+    birth_year INTEGER NOT NULL CHECK (birth_year >= 2005 AND birth_year <= 2100),
+    age_group TEXT NOT NULL CHECK (age_group IN ('EXPLORER_4_6', 'ADVENTURER_7_9', 'CHAMPION_10_13')),
+    grade_level TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'ARCHIVED')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX idx_children_family_status ON children(family_id, status);
+
+CREATE TABLE child_profiles (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL UNIQUE REFERENCES children(id) ON DELETE CASCADE,
+    avatar_preset_id TEXT NOT NULL,
+    audio_instructions_enabled INTEGER NOT NULL DEFAULT 0 CHECK (audio_instructions_enabled IN (0, 1)),
+    game_xp INTEGER NOT NULL DEFAULT 0 CHECK (game_xp >= 0),
+    game_level INTEGER NOT NULL DEFAULT 1 CHECK (game_level >= 1),
+    streak_days INTEGER NOT NULL DEFAULT 0 CHECK (streak_days >= 0),
+    weekly_goal_minutes INTEGER NOT NULL DEFAULT 60 CHECK (weekly_goal_minutes >= 0),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX idx_child_profiles_family ON child_profiles(family_id);
+
+-- 3.2 Subjects, Worlds, Skills & Mastery
+CREATE TABLE subjects (
+    id TEXT NOT NULL PRIMARY KEY,
+    slug TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    sort_order INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE worlds (
+    id TEXT NOT NULL PRIMARY KEY,
+    slug TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    subject_id TEXT NOT NULL REFERENCES subjects(id) ON DELETE RESTRICT,
+    theme_key TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE child_allowed_subjects (
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    subject_id TEXT NOT NULL REFERENCES subjects(id) ON DELETE RESTRICT,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (child_id, subject_id)
+);
+
+CREATE TABLE child_subject_proficiencies (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    subject_id TEXT NOT NULL REFERENCES subjects(id) ON DELETE RESTRICT,
+    level TEXT NOT NULL CHECK (level IN ('BEGINNER', 'DEVELOPING', 'PROFICIENT', 'ADVANCED')),
+    set_by TEXT NOT NULL CHECK (set_by IN ('PARENT', 'SYSTEM')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (child_id, subject_id)
+);
+
+CREATE TABLE content_packs (
+    id TEXT NOT NULL PRIMARY KEY,
+    pack_key TEXT NOT NULL,
+    version INTEGER NOT NULL CHECK (version >= 1),
+    min_app_version TEXT NOT NULL,
+    schema_version INTEGER NOT NULL CHECK (schema_version >= 1),
+    age_groups_json TEXT NOT NULL,
+    checksum_sha256 TEXT NOT NULL,
+    source TEXT NOT NULL CHECK (source IN ('BUNDLED', 'REMOTE')),
+    status TEXT NOT NULL CHECK (status IN ('INSTALLED', 'ACTIVE', 'ROLLED_BACK')),
+    installed_at TEXT NOT NULL,
+    activated_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (pack_key, version)
+);
+
+CREATE TABLE skills (
+    id TEXT NOT NULL PRIMARY KEY,
+    subject_id TEXT NOT NULL REFERENCES subjects(id) ON DELETE RESTRICT,
+    world_id TEXT NOT NULL REFERENCES worlds(id) ON DELETE RESTRICT,
+    slug TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    age_group TEXT NOT NULL CHECK (age_group IN ('EXPLORER_4_6', 'ADVENTURER_7_9', 'CHAMPION_10_13')),
+    prerequisite_skill_id TEXT REFERENCES skills(id) ON DELETE SET NULL,
+    sort_order INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE skill_levels (
+    id TEXT NOT NULL PRIMARY KEY,
+    skill_id TEXT NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+    level_number INTEGER NOT NULL CHECK (level_number >= 1),
+    title TEXT NOT NULL,
+    difficulty TEXT NOT NULL CHECK (difficulty IN ('EASY', 'MEDIUM', 'HARD', 'EXPERT')),
+    min_assessment_score REAL NOT NULL DEFAULT 80.0,
+    required_challenge_types INTEGER NOT NULL DEFAULT 2 CHECK (required_challenge_types >= 1),
+    requires_retention_pass INTEGER NOT NULL DEFAULT 1 CHECK (requires_retention_pass IN (0, 1)),
+    mastery_reward_tokens INTEGER NOT NULL DEFAULT 30 CHECK (mastery_reward_tokens >= 0),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (skill_id, level_number)
+);
+
+CREATE TABLE child_skill_progress (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    skill_id TEXT NOT NULL REFERENCES skills(id) ON DELETE RESTRICT,
+    current_level_id TEXT NOT NULL REFERENCES skill_levels(id) ON DELETE RESTRICT,
+    total_attempts INTEGER NOT NULL DEFAULT 0 CHECK (total_attempts >= 0),
+    correct_answers INTEGER NOT NULL DEFAULT 0 CHECK (correct_answers >= 0),
+    incorrect_answers INTEGER NOT NULL DEFAULT 0 CHECK (incorrect_answers >= 0),
+    total_retries INTEGER NOT NULL DEFAULT 0 CHECK (total_retries >= 0),
+    avg_completion_seconds INTEGER NOT NULL DEFAULT 0 CHECK (avg_completion_seconds >= 0),
+    latest_assessment_score REAL,
+    retention_due_at TEXT,
+    mastery_score REAL NOT NULL DEFAULT 0.0,
+    mastery_status TEXT NOT NULL DEFAULT 'NOT_STARTED' CHECK (mastery_status IN ('NOT_STARTED', 'IN_PROGRESS', 'NEEDS_REVISION', 'ASSESSMENT_READY', 'MASTERED')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (child_id, skill_id)
+);
+
+CREATE INDEX idx_child_skill_progress_family_child ON child_skill_progress(family_id, child_id, mastery_status);
+
+CREATE TABLE child_skill_challenge_types (
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    skill_level_id TEXT NOT NULL REFERENCES skill_levels(id) ON DELETE RESTRICT,
+    challenge_type TEXT NOT NULL CHECK (challenge_type IN ('GAME', 'PRACTICE', 'ASSESSMENT', 'REVISION')),
+    first_passed_at TEXT NOT NULL,
+    PRIMARY KEY (child_id, skill_level_id, challenge_type)
+);
+
+CREATE TABLE skill_mastery_events (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    skill_level_id TEXT NOT NULL REFERENCES skill_levels(id) ON DELETE RESTRICT,
+    event TEXT NOT NULL CHECK (event IN ('MASTERED', 'RETENTION_PASSED', 'RETENTION_FAILED', 'REGRESSED')),
+    score_breakdown_json TEXT NOT NULL,
+    settings_version INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE assessments (
+    id TEXT NOT NULL PRIMARY KEY,
+    skill_level_id TEXT NOT NULL REFERENCES skill_levels(id) ON DELETE CASCADE,
+    type TEXT NOT NULL CHECK (type IN ('STANDARD', 'RETENTION', 'DIAGNOSTIC')),
+    passing_score REAL NOT NULL,
+    time_limit_seconds INTEGER,
+    content_pack_id TEXT NOT NULL REFERENCES content_packs(id) ON DELETE RESTRICT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE assessment_attempts (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    assessment_id TEXT NOT NULL REFERENCES assessments(id) ON DELETE RESTRICT,
+    started_at TEXT NOT NULL,
+    submitted_at TEXT NOT NULL,
+    score_pct REAL NOT NULL,
+    passed INTEGER NOT NULL CHECK (passed IN (0, 1)),
+    independent INTEGER NOT NULL CHECK (independent IN (0, 1)),
+    retry_count INTEGER NOT NULL DEFAULT 0 CHECK (retry_count >= 0),
+    answers_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+-- 3.3 Games
+CREATE TABLE games (
+    id TEXT NOT NULL PRIMARY KEY,
+    slug TEXT NOT NULL UNIQUE,
+    world_id TEXT NOT NULL REFERENCES worlds(id) ON DELETE RESTRICT,
+    primary_skill_id TEXT NOT NULL REFERENCES skills(id) ON DELETE RESTRICT,
+    title TEXT NOT NULL,
+    age_group TEXT NOT NULL CHECK (age_group IN ('EXPLORER_4_6', 'ADVENTURER_7_9', 'CHAMPION_10_13')),
+    template_id TEXT NOT NULL CHECK (template_id IN ('QUIZ_ADVENTURE', 'VISUAL_BUILDER', 'SPELLING_READING', 'LOGIC_PUZZLE')),
+    active_version_id TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE game_versions (
+    id TEXT NOT NULL PRIMARY KEY,
+    game_id TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    version_number INTEGER NOT NULL CHECK (version_number >= 1),
+    template_version INTEGER NOT NULL CHECK (template_version >= 1),
+    difficulty TEXT NOT NULL CHECK (difficulty IN ('EASY', 'MEDIUM', 'HARD', 'EXPERT')),
+    duration_minutes INTEGER NOT NULL CHECK (duration_minutes >= 1),
+    reward_tokens INTEGER NOT NULL CHECK (reward_tokens >= 0),
+    question_count INTEGER NOT NULL CHECK (question_count >= 1),
+    minimum_accuracy REAL NOT NULL,
+    instructions_json TEXT NOT NULL,
+    config_json TEXT NOT NULL,
+    content_pack_id TEXT NOT NULL REFERENCES content_packs(id) ON DELETE RESTRICT,
+    status TEXT NOT NULL CHECK (status IN ('INSTALLED', 'ACTIVE', 'SUPERSEDED')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (game_id, version_number)
+);
+
+CREATE TABLE game_questions (
+    id TEXT NOT NULL PRIMARY KEY,
+    game_version_id TEXT NOT NULL REFERENCES game_versions(id) ON DELETE CASCADE,
+    skill_id TEXT NOT NULL REFERENCES skills(id) ON DELETE RESTRICT,
+    difficulty TEXT NOT NULL CHECK (difficulty IN ('EASY', 'MEDIUM', 'HARD', 'EXPERT')),
+    question_type TEXT NOT NULL,
+    prompt_json TEXT NOT NULL,
+    options_json TEXT NOT NULL,
+    answer_json TEXT NOT NULL,
+    explanation_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX idx_game_questions_skill ON game_questions(skill_id, difficulty);
+
+CREATE TABLE game_sessions (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    game_version_id TEXT NOT NULL REFERENCES game_versions(id) ON DELETE RESTRICT,
+    status TEXT NOT NULL CHECK (status IN ('IN_PROGRESS', 'COMPLETED', 'ABANDONED')),
+    started_at TEXT NOT NULL,
+    started_monotonic_ms INTEGER NOT NULL,
+    completed_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX idx_game_sessions_family_child ON game_sessions(family_id, child_id, status);
+
+CREATE TABLE game_session_questions (
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    session_id TEXT NOT NULL REFERENCES game_sessions(id) ON DELETE CASCADE,
+    question_id TEXT NOT NULL REFERENCES game_questions(id) ON DELETE RESTRICT,
+    position INTEGER NOT NULL CHECK (position >= 0),
+    answer_json TEXT,
+    correct INTEGER CHECK (correct IN (0, 1)),
+    answered_at TEXT,
+    hints_used INTEGER NOT NULL DEFAULT 0 CHECK (hints_used >= 0),
+    PRIMARY KEY (session_id, position)
+);
+
+CREATE TABLE game_results (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    session_id TEXT NOT NULL UNIQUE REFERENCES game_sessions(id) ON DELETE RESTRICT,
+    correct_count INTEGER NOT NULL CHECK (correct_count >= 0),
+    incorrect_count INTEGER NOT NULL CHECK (incorrect_count >= 0),
+    accuracy_pct REAL NOT NULL,
+    duration_seconds INTEGER NOT NULL CHECK (duration_seconds >= 0),
+    passed INTEGER NOT NULL CHECK (passed IN (0, 1)),
+    xp_awarded INTEGER NOT NULL CHECK (xp_awarded >= 0),
+    tokens_awarded INTEGER NOT NULL CHECK (tokens_awarded >= 0),
+    created_at TEXT NOT NULL
+);
+
+-- 3.4 Courses
+CREATE TABLE courses (
+    id TEXT NOT NULL PRIMARY KEY,
+    slug TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    age_group TEXT NOT NULL CHECK (age_group IN ('EXPLORER_4_6', 'ADVENTURER_7_9', 'CHAMPION_10_13')),
+    subject_id TEXT NOT NULL REFERENCES subjects(id) ON DELETE RESTRICT,
+    objectives_json TEXT NOT NULL,
+    cover_asset_id TEXT,
+    min_assessment_score REAL NOT NULL DEFAULT 80.0,
+    completion_bonus_tokens INTEGER NOT NULL DEFAULT 0 CHECK (completion_bonus_tokens >= 0),
+    content_pack_id TEXT NOT NULL REFERENCES content_packs(id) ON DELETE RESTRICT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE lessons (
+    id TEXT NOT NULL PRIMARY KEY,
+    course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    sort_order INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    content_type TEXT NOT NULL CHECK (content_type IN ('INTERACTIVE', 'VIDEO', 'READING')),
+    content_json TEXT NOT NULL,
+    practice_json TEXT NOT NULL,
+    required_practice_accuracy REAL NOT NULL DEFAULT 70.0,
+    reward_tokens INTEGER NOT NULL DEFAULT 10 CHECK (reward_tokens >= 0),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (course_id, sort_order)
+);
+
+CREATE TABLE course_enrollments (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE RESTRICT,
+    status TEXT NOT NULL CHECK (status IN ('ENROLLED', 'IN_PROGRESS', 'COMPLETED')),
+    enrolled_at TEXT NOT NULL,
+    completed_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (child_id, course_id)
+);
+
+CREATE TABLE lesson_progress (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    lesson_id TEXT NOT NULL REFERENCES lessons(id) ON DELETE RESTRICT,
+    content_viewed INTEGER NOT NULL DEFAULT 0 CHECK (content_viewed IN (0, 1)),
+    practice_attempts INTEGER NOT NULL DEFAULT 0 CHECK (practice_attempts >= 0),
+    best_practice_accuracy REAL NOT NULL DEFAULT 0.0,
+    practice_passed INTEGER NOT NULL DEFAULT 0 CHECK (practice_passed IN (0, 1)),
+    completed_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    CHECK (completed_at IS NULL OR practice_passed = 1),
+    UNIQUE (child_id, lesson_id)
+);
+
+CREATE TABLE course_assessments (
+    id TEXT NOT NULL PRIMARY KEY,
+    course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    passing_score REAL NOT NULL DEFAULT 80.0,
+    questions_json TEXT NOT NULL,
+    reward_tokens INTEGER NOT NULL DEFAULT 20 CHECK (reward_tokens >= 0),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE course_completions (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    enrollment_id TEXT NOT NULL UNIQUE REFERENCES course_enrollments(id) ON DELETE RESTRICT,
+    final_score REAL NOT NULL,
+    certificate_code TEXT NOT NULL UNIQUE,
+    tokens_awarded INTEGER NOT NULL CHECK (tokens_awarded >= 0),
+    created_at TEXT NOT NULL
+);
+
+-- 3.5 Parental Controls & Controlled Applications
+CREATE TABLE parental_policies (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL UNIQUE REFERENCES children(id) ON DELETE CASCADE,
+    lock_by_default INTEGER NOT NULL DEFAULT 1 CHECK (lock_by_default IN (0, 1)),
+    require_approval INTEGER NOT NULL DEFAULT 1 CHECK (require_approval IN (0, 1)),
+    min_session_minutes INTEGER NOT NULL DEFAULT 15 CHECK (min_session_minutes >= 1),
+    max_session_minutes INTEGER NOT NULL DEFAULT 60 CHECK (max_session_minutes >= min_session_minutes),
+    max_daily_minutes INTEGER NOT NULL DEFAULT 60 CHECK (max_daily_minutes >= 0),
+    max_weekly_minutes INTEGER NOT NULL DEFAULT 300 CHECK (max_weekly_minutes >= 0),
+    grant_window_minutes INTEGER NOT NULL DEFAULT 120 CHECK (grant_window_minutes >= 5),
+    policy_version INTEGER NOT NULL DEFAULT 1 CHECK (policy_version >= 1),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE gaming_schedules (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    policy_id TEXT NOT NULL REFERENCES parental_policies(id) ON DELETE CASCADE,
+    day_of_week INTEGER NOT NULL CHECK (day_of_week >= 0 AND day_of_week <= 6),
+    start_local TEXT NOT NULL,
+    end_local TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE controlled_applications (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    catalog_key TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    platform TEXT NOT NULL CHECK (platform IN ('IOS', 'ANDROID')),
+    platform_identifier TEXT,
+    ios_token_blob BLOB,
+    ios_token_sha256 TEXT,
+    status TEXT NOT NULL CHECK (status IN ('APPROVED_FOR_REWARDS', 'ALWAYS_RESTRICTED', 'ALWAYS_ALLOWED')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    CHECK (
+        (platform = 'ANDROID' AND platform_identifier IS NOT NULL AND ios_token_sha256 IS NULL) OR
+        (platform = 'IOS' AND ios_token_blob IS NOT NULL AND ios_token_sha256 IS NOT NULL)
+    )
+);
+
+CREATE UNIQUE INDEX idx_controlled_apps_android_pkg
+    ON controlled_applications(child_id, platform, platform_identifier)
+    WHERE platform_identifier IS NOT NULL;
+
+CREATE UNIQUE INDEX idx_controlled_apps_ios_token
+    ON controlled_applications(child_id, platform, ios_token_sha256)
+    WHERE ios_token_sha256 IS NOT NULL;
+
+CREATE TABLE controlled_app_domains (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    controlled_app_id TEXT NOT NULL REFERENCES controlled_applications(id) ON DELETE CASCADE,
+    domain TEXT,
+    ios_web_token_blob BLOB,
+    ios_web_token_sha256 TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE UNIQUE INDEX idx_controlled_domains_text
+    ON controlled_app_domains(controlled_app_id, domain)
+    WHERE domain IS NOT NULL;
+
+CREATE UNIQUE INDEX idx_controlled_domains_ios_token
+    ON controlled_app_domains(controlled_app_id, ios_web_token_sha256)
+    WHERE ios_web_token_sha256 IS NOT NULL;
+
+-- 3.6 Token Economy & Rewards
+CREATE TABLE wallets (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL UNIQUE REFERENCES children(id) ON DELETE CASCADE,
+    available_balance INTEGER NOT NULL DEFAULT 0 CHECK (available_balance >= 0),
+    pending_balance INTEGER NOT NULL DEFAULT 0 CHECK (pending_balance >= 0),
+    total_earned INTEGER NOT NULL DEFAULT 0 CHECK (total_earned >= 0),
+    total_redeemed INTEGER NOT NULL DEFAULT 0 CHECK (total_redeemed >= 0),
+    version INTEGER NOT NULL DEFAULT 0 CHECK (version >= 0),
+    last_transaction_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX idx_wallets_family ON wallets(family_id);
+
+CREATE TABLE rewards (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT REFERENCES children(id) ON DELETE CASCADE,
+    type TEXT NOT NULL CHECK (type IN ('CUSTOM_FAMILY_REWARD', 'APP_TIME')),
+    title TEXT NOT NULL,
+    controlled_app_id TEXT REFERENCES controlled_applications(id) ON DELETE CASCADE,
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    CHECK (type <> 'APP_TIME' OR controlled_app_id IS NOT NULL)
+);
+
+CREATE TABLE reward_price_tiers (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    reward_id TEXT NOT NULL REFERENCES rewards(id) ON DELETE CASCADE,
+    duration_minutes INTEGER CHECK (duration_minutes IS NULL OR duration_minutes >= 1),
+    token_cost INTEGER NOT NULL CHECK (token_cost > 0),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (reward_id, duration_minutes)
+);
+
+CREATE TABLE redemption_requests (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    reward_id TEXT NOT NULL REFERENCES rewards(id) ON DELETE RESTRICT,
+    price_tier_id TEXT NOT NULL REFERENCES reward_price_tiers(id) ON DELETE RESTRICT,
+    token_cost INTEGER NOT NULL CHECK (token_cost > 0),
+    requested_minutes INTEGER,
+    approved_minutes INTEGER,
+    status TEXT NOT NULL CHECK (status IN ('PENDING_APPROVAL', 'APPROVED', 'ACTIVE', 'COMPLETED', 'REJECTED', 'CANCELLED', 'REVOKED', 'FAILED_REFUNDED', 'FULFILLED')),
+    requires_approval INTEGER NOT NULL CHECK (requires_approval IN (0, 1)),
+    reviewed_by_parent_id TEXT REFERENCES parents(id) ON DELETE SET NULL,
+    reviewed_at TEXT,
+    grant_expires_at TEXT,
+    rejection_reason TEXT,
+    idempotency_key TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX idx_redemptions_family_child_status ON redemption_requests(family_id, child_id, status);
+
+CREATE TABLE token_transactions (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE RESTRICT,
+    wallet_id TEXT NOT NULL REFERENCES wallets(id) ON DELETE RESTRICT,
+    type TEXT NOT NULL CHECK (type IN ('EARN', 'RESERVE', 'REDEEM', 'REFUND', 'ADMIN_ADJUSTMENT', 'EXPIRE')),
+    direction TEXT NOT NULL CHECK (direction IN ('CREDIT', 'DEBIT', 'MOVE')),
+    source_activity TEXT NOT NULL,
+    source_entity_id TEXT,
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    available_after INTEGER NOT NULL CHECK (available_after >= 0),
+    pending_after INTEGER NOT NULL CHECK (pending_after >= 0),
+    idempotency_key TEXT NOT NULL UNIQUE,
+    redemption_request_id TEXT REFERENCES redemption_requests(id) ON DELETE RESTRICT,
+    actor TEXT NOT NULL,
+    note TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX idx_token_tx_family_child_created ON token_transactions(family_id, child_id, created_at DESC);
+
+CREATE TABLE redemption_sessions (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    redemption_request_id TEXT NOT NULL UNIQUE REFERENCES redemption_requests(id) ON DELETE RESTRICT,
+    controlled_app_id TEXT NOT NULL REFERENCES controlled_applications(id) ON DELETE RESTRICT,
+    authorized_minutes INTEGER NOT NULL CHECK (authorized_minutes >= 1),
+    started_at TEXT NOT NULL,
+    started_monotonic_ms INTEGER NOT NULL,
+    scheduled_end_at TEXT NOT NULL,
+    ended_at TEXT,
+    minutes_used INTEGER NOT NULL DEFAULT 0 CHECK (minutes_used >= 0),
+    end_reason TEXT CHECK (end_reason IN ('EXPIRED', 'PARENT_REVOKED', 'EMERGENCY_LOCK', 'ENFORCEMENT_FAILED')),
+    status TEXT NOT NULL CHECK (status IN ('ACTIVE', 'COMPLETED', 'REVOKED', 'FAILED')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE daily_usage_records (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    controlled_app_id TEXT NOT NULL REFERENCES controlled_applications(id) ON DELETE CASCADE,
+    usage_date_local TEXT NOT NULL,
+    minutes_used INTEGER NOT NULL DEFAULT 0 CHECK (minutes_used >= 0),
+    sessions_count INTEGER NOT NULL DEFAULT 0 CHECK (sessions_count >= 0),
+    source TEXT NOT NULL CHECK (source IN ('SESSION_LEDGER', 'OS_REPORTED')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (child_id, controlled_app_id, usage_date_local, source)
+);
+
+CREATE TABLE emergency_locks (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    scope TEXT NOT NULL CHECK (scope IN ('FAMILY', 'CHILD')),
+    child_id TEXT REFERENCES children(id) ON DELETE CASCADE,
+    reason TEXT,
+    activated_by_parent_id TEXT NOT NULL REFERENCES parents(id) ON DELETE RESTRICT,
+    activated_at TEXT NOT NULL,
+    lifted_by_parent_id TEXT REFERENCES parents(id) ON DELETE RESTRICT,
+    lifted_at TEXT,
+    CHECK (scope = 'FAMILY' OR child_id IS NOT NULL)
+);
+
+CREATE INDEX idx_emergency_locks_family_active ON emergency_locks(family_id, lifted_at);
+
+CREATE TABLE enforcement_state (
+    id TEXT NOT NULL PRIMARY KEY,
+    platform TEXT NOT NULL CHECK (platform IN ('IOS', 'ANDROID')),
+    mechanism TEXT NOT NULL CHECK (mechanism IN ('IOS_SCREEN_TIME', 'ANDROID_STANDARD', 'ANDROID_DEVICE_OWNER')),
+    active_child_id TEXT REFERENCES children(id) ON DELETE SET NULL,
+    status TEXT NOT NULL CHECK (status IN ('NOT_SUPPORTED', 'NOT_CONNECTED', 'PERMISSIONS_MISSING', 'ACTIVE', 'DEGRADED')),
+    missing_permissions_json TEXT NOT NULL DEFAULT '[]',
+    hardware_verified INTEGER NOT NULL DEFAULT 0 CHECK (hardware_verified IN (0, 1)),
+    last_health_check_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE enforcement_events (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    redemption_session_id TEXT REFERENCES redemption_sessions(id) ON DELETE RESTRICT,
+    event TEXT NOT NULL CHECK (event IN ('SHIELD_APPLIED', 'UNLOCK_APPLIED', 'RELOCK_APPLIED', 'ENFORCEMENT_FAILED', 'PERMISSION_REVOKED', 'BYPASS_SUSPECTED', 'RECONCILED_AFTER_CRASH')),
+    source TEXT NOT NULL CHECK (source IN ('APP', 'IOS_EXTENSION', 'ANDROID_SERVICE')),
+    detail_json TEXT NOT NULL,
+    occurred_at TEXT NOT NULL,
+    imported_at TEXT NOT NULL
+);
+
+CREATE TABLE device_policies (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    policy_version INTEGER NOT NULL,
+    compiled_json TEXT NOT NULL,
+    compiled_at TEXT NOT NULL
+);
+
+-- 3.7 Missions, Achievements, Settings, Audit & Support
+CREATE TABLE missions (
+    id TEXT NOT NULL PRIMARY KEY,
+    slug TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('DAILY', 'WEEKLY', 'SEASONAL', 'PARENT_ASSIGNED')),
+    age_group TEXT NOT NULL CHECK (age_group IN ('EXPLORER_4_6', 'ADVENTURER_7_9', 'CHAMPION_10_13')),
+    criteria_json TEXT NOT NULL,
+    reward_tokens INTEGER NOT NULL CHECK (reward_tokens >= 0),
+    starts_at TEXT,
+    ends_at TEXT,
+    content_pack_id TEXT REFERENCES content_packs(id) ON DELETE RESTRICT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE child_mission_progress (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    mission_id TEXT NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
+    period_key TEXT NOT NULL,
+    progress INTEGER NOT NULL DEFAULT 0 CHECK (progress >= 0),
+    target INTEGER NOT NULL CHECK (target >= 1),
+    status TEXT NOT NULL CHECK (status IN ('IN_PROGRESS', 'COMPLETED', 'CLAIMED', 'EXPIRED')),
+    completed_at TEXT,
+    claimed_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (child_id, mission_id, period_key)
+);
+
+CREATE TABLE achievements (
+    id TEXT NOT NULL PRIMARY KEY,
+    slug TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    category TEXT NOT NULL,
+    criteria_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE child_achievements (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    achievement_id TEXT NOT NULL REFERENCES achievements(id) ON DELETE CASCADE,
+    earned_at TEXT NOT NULL,
+    UNIQUE (child_id, achievement_id)
+);
+
+CREATE TABLE assets (
+    id TEXT NOT NULL PRIMARY KEY,
+    pack_id TEXT NOT NULL REFERENCES content_packs(id) ON DELETE CASCADE,
+    path TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    mime_type TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE platform_settings (
+    id TEXT NOT NULL PRIMARY KEY,
+    version INTEGER NOT NULL UNIQUE CHECK (version >= 1),
+    earn_rates_json TEXT NOT NULL,
+    mastery_weights_json TEXT NOT NULL,
+    mastery_gates_json TEXT NOT NULL,
+    platform_caps_json TEXT NOT NULL,
+    effective_at TEXT NOT NULL
+);
+
+CREATE TABLE feature_flags (
+    key TEXT NOT NULL PRIMARY KEY,
+    enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+    source_pack_id TEXT REFERENCES content_packs(id) ON DELETE SET NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE audit_logs (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    actor TEXT NOT NULL,
+    action TEXT NOT NULL,
+    resource_type TEXT NOT NULL,
+    resource_id TEXT NOT NULL,
+    before_json TEXT,
+    after_json TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX idx_audit_logs_family_created ON audit_logs(family_id, created_at DESC);
+
+CREATE TABLE clock_anchor (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    wall_high_water_mark TEXT NOT NULL,
+    last_monotonic_ms INTEGER NOT NULL,
+    boot_id TEXT NOT NULL,
+    tamper_flag INTEGER NOT NULL DEFAULT 0 CHECK (tamper_flag IN (0, 1)),
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE processed_operations (
+    operation_id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    actor TEXT NOT NULL,
+    operation_type TEXT NOT NULL,
+    payload_sha256 TEXT NOT NULL,
+    response_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE notifications_local (
+    id TEXT NOT NULL PRIMARY KEY,
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    recipient TEXT NOT NULL,
+    type TEXT NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    read_at TEXT,
+    created_at TEXT NOT NULL
+);
+
+-- ============================================================================
+-- Named Queries (All family-owned queries explicitly filter by family_id)
+-- ============================================================================
+
+selectAllFamilies:
+SELECT * FROM families;
+
+selectFamilyById:
+SELECT * FROM families WHERE id = :familyId;
+
+insertFamily:
+INSERT INTO families(id, display_name, timezone, consent_status, created_at, updated_at)
+VALUES (:id, :displayName, :timezone, :consentStatus, :createdAt, :updatedAt);
+
+selectPrimaryParentByFamily:
+SELECT * FROM parents WHERE family_id = :familyId AND is_primary = 1 LIMIT 1;
+
+selectParentById:
+SELECT * FROM parents WHERE family_id = :familyId AND id = :parentId;
+
+insertParent:
+INSERT INTO parents(id, family_id, display_name, pin_hash, pin_failed_attempts, pin_locked_until, is_primary, created_at, updated_at)
+VALUES (:id, :familyId, :displayName, :pinHash, 0, NULL, :isPrimary, :createdAt, :updatedAt);
+
+updateParentPinAttempts:
+UPDATE parents
+SET pin_failed_attempts = :failedAttempts, pin_locked_until = :lockedUntil, updated_at = :updatedAt
+WHERE family_id = :familyId AND id = :parentId;
+
+updateParentPinHash:
+UPDATE parents
+SET pin_hash = :pinHash, pin_failed_attempts = 0, pin_locked_until = NULL, updated_at = :updatedAt
+WHERE family_id = :familyId AND id = :parentId;
+
+insertChild:
+INSERT INTO children(id, family_id, display_name, birth_year, age_group, grade_level, status, created_at, updated_at)
+VALUES (:id, :familyId, :displayName, :birthYear, :ageGroup, :gradeLevel, 'ACTIVE', :createdAt, :updatedAt);
+
+selectActiveChildrenByFamily:
+SELECT c.*, p.avatar_preset_id, p.audio_instructions_enabled, p.game_xp, p.game_level, p.streak_days, p.weekly_goal_minutes
+FROM children c
+JOIN child_profiles p ON p.child_id = c.id AND p.family_id = c.family_id
+WHERE c.family_id = :familyId AND c.status = 'ACTIVE'
+ORDER BY c.created_at ASC;
+
+selectChildById:
+SELECT c.*, p.avatar_preset_id, p.audio_instructions_enabled, p.game_xp, p.game_level, p.streak_days, p.weekly_goal_minutes
+FROM children c
+JOIN child_profiles p ON p.child_id = c.id AND p.family_id = c.family_id
+WHERE c.family_id = :familyId AND c.id = :childId;
+
+insertChildProfile:
+INSERT INTO child_profiles(id, family_id, child_id, avatar_preset_id, audio_instructions_enabled, game_xp, game_level, streak_days, weekly_goal_minutes, created_at, updated_at)
+VALUES (:id, :familyId, :childId, :avatarPresetId, :audioEnabled, 0, 1, 0, :weeklyGoalMinutes, :createdAt, :updatedAt);
+
+updateChildProfilePreferences:
+UPDATE child_profiles
+SET avatar_preset_id = :avatarPresetId, audio_instructions_enabled = :audioEnabled, updated_at = :updatedAt
+WHERE family_id = :familyId AND child_id = :childId;
+
+insertChildAllowedSubject:
+INSERT OR IGNORE INTO child_allowed_subjects(family_id, child_id, subject_id, created_at)
+VALUES (:familyId, :childId, :subjectId, :createdAt);
+
+upsertChildSubjectProficiency:
+INSERT INTO child_subject_proficiencies(id, family_id, child_id, subject_id, level, set_by, created_at, updated_at)
+VALUES (:id, :familyId, :childId, :subjectId, :level, :setBy, :createdAt, :updatedAt)
+ON CONFLICT(child_id, subject_id) DO UPDATE SET
+    level = excluded.level,
+    set_by = excluded.set_by,
+    updated_at = excluded.updated_at;
+
+selectSubjectProficienciesByChild:
+SELECT * FROM child_subject_proficiencies
+WHERE family_id = :familyId AND child_id = :childId;
+
+insertParentalPolicy:
+INSERT INTO parental_policies(
+    id, family_id, child_id, lock_by_default, require_approval,
+    min_session_minutes, max_session_minutes, max_daily_minutes, max_weekly_minutes,
+    grant_window_minutes, policy_version, created_at, updated_at
+)
+VALUES (
+    :id, :familyId, :childId, :lockByDefault, :requireApproval,
+    :minSessionMinutes, :maxSessionMinutes, :maxDailyMinutes, :maxWeeklyMinutes,
+    :grantWindowMinutes, 1, :createdAt, :updatedAt
+);
+
+selectParentalPolicyByChild:
+SELECT * FROM parental_policies
+WHERE family_id = :familyId AND child_id = :childId;
+
+insertControlledApplication:
+INSERT INTO controlled_applications(
+    id, family_id, child_id, catalog_key, display_name, platform,
+    platform_identifier, ios_token_blob, ios_token_sha256, status, created_at, updated_at
+)
+VALUES (
+    :id, :familyId, :childId, :catalogKey, :displayName, :platform,
+    :platformIdentifier, :iosTokenBlob, :iosTokenSha256, :status, :createdAt, :updatedAt
+);
+
+selectControlledApplicationsByChild:
+SELECT * FROM controlled_applications
+WHERE family_id = :familyId AND child_id = :childId;
+
+-- Wallet & Ledger (Append-Only token_transactions)
+insertWallet:
+INSERT INTO wallets(
+    id, family_id, child_id, available_balance, pending_balance,
+    total_earned, total_redeemed, version, last_transaction_at, created_at, updated_at
+)
+VALUES (:id, :familyId, :childId, 0, 0, 0, 0, 0, NULL, :createdAt, :updatedAt);
+
+selectWalletByChild:
+SELECT * FROM wallets
+WHERE family_id = :familyId AND child_id = :childId;
+
+updateWalletBalancesOptimistic:
+UPDATE wallets
+SET available_balance = :availableBalance,
+    pending_balance = :pendingBalance,
+    total_earned = :totalEarned,
+    total_redeemed = :totalRedeemed,
+    version = version + 1,
+    last_transaction_at = :lastTransactionAt,
+    updated_at = :updatedAt
+WHERE family_id = :familyId AND id = :walletId AND version = :expectedVersion;
+
+changesCount:
+SELECT changes();
+
+selectTransactionByIdempotencyKey:
+SELECT * FROM token_transactions
+WHERE family_id = :familyId AND idempotency_key = :idempotencyKey;
+
+insertTokenTransaction:
+INSERT INTO token_transactions(
+    id, family_id, child_id, wallet_id, type, direction, source_activity,
+    source_entity_id, amount, available_after, pending_after, idempotency_key,
+    redemption_request_id, actor, note, created_at
+)
+VALUES (
+    :id, :familyId, :childId, :walletId, :type, :direction, :sourceActivity,
+    :sourceEntityId, :amount, :availableAfter, :pendingAfter, :idempotencyKey,
+    :redemptionRequestId, :actor, :note, :createdAt
+);
+
+selectTransactionsByChild:
+SELECT * FROM token_transactions
+WHERE family_id = :familyId AND child_id = :childId
+ORDER BY created_at DESC, id DESC
+LIMIT :limit OFFSET :offset;
+
+selectAllTransactionsByChild:
+SELECT * FROM token_transactions
+WHERE family_id = :familyId AND child_id = :childId
+ORDER BY created_at ASC;
+
+-- Processed Operations Idempotency
+selectProcessedOperation:
+SELECT * FROM processed_operations
+WHERE family_id = :familyId AND operation_id = :operationId;
+
+insertProcessedOperation:
+INSERT INTO processed_operations(operation_id, family_id, actor, operation_type, payload_sha256, response_json, created_at)
+VALUES (:operationId, :familyId, :actor, :operationType, :payloadSha256, :responseJson, :createdAt);
+
+-- Emergency Locks
+insertEmergencyLock:
+INSERT INTO emergency_locks(id, family_id, scope, child_id, reason, activated_by_parent_id, activated_at, lifted_by_parent_id, lifted_at)
+VALUES (:id, :familyId, :scope, :childId, :reason, :activatedByParentId, :activatedAt, NULL, NULL);
+
+selectActiveEmergencyLocks:
+SELECT * FROM emergency_locks
+WHERE family_id = :familyId AND lifted_at IS NULL;
+
+liftEmergencyLockById:
+UPDATE emergency_locks
+SET lifted_by_parent_id = :liftedByParentId, lifted_at = :liftedAt
+WHERE family_id = :familyId AND id = :lockId AND lifted_at IS NULL;
+
+-- Enforcement State
+upsertEnforcementState:
+INSERT INTO enforcement_state(
+    id, platform, mechanism, active_child_id, status,
+    missing_permissions_json, hardware_verified, last_health_check_at, created_at, updated_at
+)
+VALUES (
+    :id, :platform, :mechanism, :activeChildId, :status,
+    :missingPermissionsJson, :hardwareVerified, :lastHealthCheckAt, :createdAt, :updatedAt
+)
+ON CONFLICT(id) DO UPDATE SET
+    active_child_id = excluded.active_child_id,
+    status = excluded.status,
+    missing_permissions_json = excluded.missing_permissions_json,
+    last_health_check_at = excluded.last_health_check_at,
+    updated_at = excluded.updated_at;
+
+selectEnforcementState:
+SELECT * FROM enforcement_state LIMIT 1;
+
+-- Platform Settings & Clock Anchor
+insertPlatformSettings:
+INSERT INTO platform_settings(id, version, earn_rates_json, mastery_weights_json, mastery_gates_json, platform_caps_json, effective_at)
+VALUES (:id, :version, :earnRatesJson, :masteryWeightsJson, :masteryGatesJson, :platformCapsJson, :effectiveAt);
+
+selectLatestPlatformSettings:
+SELECT * FROM platform_settings ORDER BY version DESC LIMIT 1;
+
+upsertClockAnchor:
+INSERT INTO clock_anchor(id, wall_high_water_mark, last_monotonic_ms, boot_id, tamper_flag, updated_at)
+VALUES (1, :wallHighWaterMark, :lastMonotonicMs, :bootId, :tamperFlag, :updatedAt)
+ON CONFLICT(id) DO UPDATE SET
+    wall_high_water_mark = excluded.wall_high_water_mark,
+    last_monotonic_ms = excluded.last_monotonic_ms,
+    boot_id = excluded.boot_id,
+    tamper_flag = excluded.tamper_flag,
+    updated_at = excluded.updated_at;
+
+selectClockAnchor:
+SELECT * FROM clock_anchor WHERE id = 1;
+
+-- Audit Logs (Append-Only)
+insertAuditLog:
+INSERT INTO audit_logs(id, family_id, actor, action, resource_type, resource_id, before_json, after_json, created_at)
+VALUES (:id, :familyId, :actor, :action, :resourceType, :resourceId, :beforeJson, :afterJson, :createdAt);
+
+selectAuditLogsByFamily:
+SELECT * FROM audit_logs
+WHERE family_id = :familyId
+ORDER BY created_at DESC
+LIMIT :limit OFFSET :offset;
+
+-- Subjects & Worlds seeding / lookup
+upsertSubject:
+INSERT INTO subjects(id, slug, name, sort_order, created_at, updated_at)
+VALUES (:id, :slug, :name, :sortOrder, :createdAt, :updatedAt)
+ON CONFLICT(slug) DO UPDATE SET
+    name = excluded.name,
+    sort_order = excluded.sort_order,
+    updated_at = excluded.updated_at;
+
+selectAllSubjects:
+SELECT * FROM subjects ORDER BY sort_order ASC;
+
+-- Redemption, Rewards & Session Reconciliation Queries (all family_id scoped)
+insertReward:
+INSERT INTO rewards(id, family_id, child_id, type, title, controlled_app_id, is_active, created_at, updated_at)
+VALUES (:id, :familyId, :childId, :type, :title, :controlledAppId, 1, :createdAt, :updatedAt);
+
+insertRewardPriceTier:
+INSERT INTO reward_price_tiers(id, family_id, reward_id, duration_minutes, token_cost, created_at, updated_at)
+VALUES (:id, :familyId, :rewardId, :durationMinutes, :tokenCost, :createdAt, :updatedAt);
+
+selectPriceTiersByReward:
+SELECT * FROM reward_price_tiers
+WHERE family_id = :familyId AND reward_id = :rewardId
+ORDER BY token_cost ASC;
+
+insertRedemptionRequest:
+INSERT INTO redemption_requests(
+    id, family_id, child_id, reward_id, price_tier_id, token_cost,
+    requested_minutes, approved_minutes, status, requires_approval,
+    reviewed_by_parent_id, reviewed_at, grant_expires_at, rejection_reason,
+    idempotency_key, created_at, updated_at
+)
+VALUES (
+    :id, :familyId, :childId, :rewardId, :priceTierId, :tokenCost,
+    :requestedMinutes, :approvedMinutes, :status, :requiresApproval,
+    NULL, NULL, :grantExpiresAt, NULL,
+    :idempotencyKey, :createdAt, :updatedAt
+);
+
+selectRedemptionRequestById:
+SELECT * FROM redemption_requests
+WHERE family_id = :familyId AND id = :requestId;
+
+updateRedemptionRequestStatus:
+UPDATE redemption_requests
+SET status = :status, updated_at = :updatedAt
+WHERE family_id = :familyId AND id = :requestId;
+
+countActiveRedemptionsByChild:
+SELECT COUNT(*) FROM redemption_requests
+WHERE family_id = :familyId AND child_id = :childId AND status = 'ACTIVE';
+
+insertRedemptionSession:
+INSERT INTO redemption_sessions(
+    id, family_id, child_id, redemption_request_id, controlled_app_id,
+    authorized_minutes, started_at, started_monotonic_ms, scheduled_end_at,
+    ended_at, minutes_used, end_reason, status, created_at, updated_at
+)
+VALUES (
+    :id, :familyId, :childId, :redemptionRequestId, :controlledAppId,
+    :authorizedMinutes, :startedAt, :startedMonotonicMs, :scheduledEndAt,
+    NULL, :minutesUsed, NULL, :status, :createdAt, :updatedAt
+);
+
+selectOverdueActiveSessions:
+SELECT * FROM redemption_sessions
+WHERE family_id = :familyId AND status = 'ACTIVE' AND scheduled_end_at <= :nowUtc;
+
+markRedemptionSessionReconciled:
+UPDATE redemption_sessions
+SET ended_at = :endedAt, end_reason = 'EXPIRED', status = 'COMPLETED', updated_at = :updatedAt
+WHERE family_id = :familyId AND id = :sessionId;
+
+insertEnforcementEvent:
+INSERT INTO enforcement_events(id, family_id, redemption_session_id, event, source, detail_json, occurred_at, imported_at)
+VALUES (:id, :familyId, :redemptionSessionId, :event, :source, :detailJson, :occurredAt, :importedAt);
+
+-- ============================================================================
+-- Phase 1 Named Queries: Content Packs, Worlds, Games, Skill Engine, Missions, Rewards
+-- (Every family-owned table query strictly filters by family_id)
+-- ============================================================================
+
+selectContentPackByKeyAndVersion:
+SELECT * FROM content_packs WHERE pack_key = :packKey AND version = :version;
+
+selectActiveContentPacks:
+SELECT * FROM content_packs WHERE status = 'ACTIVE' ORDER BY activated_at DESC;
+
+upsertContentPack:
+INSERT INTO content_packs(
+    id, pack_key, version, min_app_version, schema_version, age_groups_json,
+    checksum_sha256, source, status, installed_at, activated_at, created_at, updated_at
+)
+VALUES (
+    :id, :packKey, :version, :minAppVersion, :schemaVersion, :ageGroupsJson,
+    :checksumSha256, :source, :status, :installedAt, :activatedAt, :createdAt, :updatedAt
+)
+ON CONFLICT(pack_key, version) DO UPDATE SET
+    status = excluded.status,
+    activated_at = excluded.activated_at,
+    updated_at = excluded.updated_at;
+
+selectSubjectBySlug:
+SELECT * FROM subjects WHERE slug = :slug;
+
+upsertWorld:
+INSERT INTO worlds(id, slug, name, subject_id, theme_key, created_at, updated_at)
+VALUES (:id, :slug, :name, :subjectId, :themeKey, :createdAt, :updatedAt)
+ON CONFLICT(slug) DO UPDATE SET
+    name = excluded.name,
+    subject_id = excluded.subject_id,
+    theme_key = excluded.theme_key,
+    updated_at = excluded.updated_at;
+
+selectAllWorlds:
+SELECT w.*, s.name AS subject_name, s.slug AS subject_slug
+FROM worlds w
+JOIN subjects s ON s.id = w.subject_id
+ORDER BY s.sort_order ASC;
+
+selectWorldBySlug:
+SELECT * FROM worlds WHERE slug = :slug;
+
+upsertSkill:
+INSERT INTO skills(id, subject_id, world_id, slug, name, age_group, prerequisite_skill_id, sort_order, created_at, updated_at)
+VALUES (:id, :subjectId, :worldId, :slug, :name, :ageGroup, :prerequisiteSkillId, :sortOrder, :createdAt, :updatedAt)
+ON CONFLICT(slug) DO UPDATE SET
+    subject_id = excluded.subject_id,
+    world_id = excluded.world_id,
+    name = excluded.name,
+    age_group = excluded.age_group,
+    prerequisite_skill_id = excluded.prerequisite_skill_id,
+    sort_order = excluded.sort_order,
+    updated_at = excluded.updated_at;
+
+selectSkillBySlug:
+SELECT * FROM skills WHERE slug = :slug;
+
+selectSkillsByAgeGroup:
+SELECT sk.*, s.name AS subject_name, w.name AS world_name, w.slug AS world_slug
+FROM skills sk
+JOIN subjects s ON s.id = sk.subject_id
+JOIN worlds w ON w.id = sk.world_id
+WHERE sk.age_group = :ageGroup
+ORDER BY s.sort_order ASC, sk.sort_order ASC;
+
+selectSkillById:
+SELECT * FROM skills WHERE id = :skillId;
+
+upsertSkillLevel:
+INSERT INTO skill_levels(
+    id, skill_id, level_number, title, difficulty, min_assessment_score,
+    required_challenge_types, requires_retention_pass, mastery_reward_tokens, created_at, updated_at
+)
+VALUES (
+    :id, :skillId, :levelNumber, :title, :difficulty, :minAssessmentScore,
+    :requiredChallengeTypes, :requiresRetentionPass, :masteryRewardTokens, :createdAt, :updatedAt
+)
+ON CONFLICT(skill_id, level_number) DO UPDATE SET
+    title = excluded.title,
+    difficulty = excluded.difficulty,
+    min_assessment_score = excluded.min_assessment_score,
+    required_challenge_types = excluded.required_challenge_types,
+    requires_retention_pass = excluded.requires_retention_pass,
+    mastery_reward_tokens = excluded.mastery_reward_tokens,
+    updated_at = excluded.updated_at;
+
+selectFirstSkillLevel:
+SELECT * FROM skill_levels WHERE skill_id = :skillId ORDER BY level_number ASC LIMIT 1;
+
+upsertGame:
+INSERT INTO games(id, slug, world_id, primary_skill_id, title, age_group, template_id, active_version_id, created_at, updated_at)
+VALUES (:id, :slug, :worldId, :primarySkillId, :title, :ageGroup, :templateId, :activeVersionId, :createdAt, :updatedAt)
+ON CONFLICT(slug) DO UPDATE SET
+    world_id = excluded.world_id,
+    primary_skill_id = excluded.primary_skill_id,
+    title = excluded.title,
+    age_group = excluded.age_group,
+    template_id = excluded.template_id,
+    active_version_id = excluded.active_version_id,
+    updated_at = excluded.updated_at;
+
+selectGameBySlug:
+SELECT * FROM games WHERE slug = :slug;
+
+selectGameById:
+SELECT * FROM games WHERE id = :gameId;
+
+setGameActiveVersion:
+UPDATE games SET active_version_id = :versionId, updated_at = :updatedAt WHERE id = :gameId;
+
+upsertGameVersion:
+INSERT INTO game_versions(
+    id, game_id, version_number, template_version, difficulty, duration_minutes,
+    reward_tokens, question_count, minimum_accuracy, instructions_json, config_json,
+    content_pack_id, status, created_at, updated_at
+)
+VALUES (
+    :id, :gameId, :versionNumber, :templateVersion, :difficulty, :durationMinutes,
+    :rewardTokens, :questionCount, :minimumAccuracy, :instructionsJson, :configJson,
+    :contentPackId, :status, :createdAt, :updatedAt
+)
+ON CONFLICT(game_id, version_number) DO UPDATE SET
+    template_version = excluded.template_version,
+    difficulty = excluded.difficulty,
+    duration_minutes = excluded.duration_minutes,
+    reward_tokens = excluded.reward_tokens,
+    question_count = excluded.question_count,
+    minimum_accuracy = excluded.minimum_accuracy,
+    instructions_json = excluded.instructions_json,
+    config_json = excluded.config_json,
+    status = excluded.status,
+    updated_at = excluded.updated_at;
+
+selectGameVersionByGameAndNumber:
+SELECT * FROM game_versions WHERE game_id = :gameId AND version_number = :versionNumber;
+
+selectGameVersionById:
+SELECT * FROM game_versions WHERE id = :versionId;
+
+deleteQuestionsForGameVersion:
+DELETE FROM game_questions WHERE game_version_id = :gameVersionId;
+
+insertGameQuestion:
+INSERT INTO game_questions(
+    id, game_version_id, skill_id, difficulty, question_type,
+    prompt_json, options_json, answer_json, explanation_json, created_at, updated_at
+)
+VALUES (
+    :id, :gameVersionId, :skillId, :difficulty, :questionType,
+    :promptJson, :optionsJson, :answerJson, :explanationJson, :createdAt, :updatedAt
+);
+
+selectQuestionsByGameVersion:
+SELECT * FROM game_questions WHERE game_version_id = :gameVersionId ORDER BY id ASC;
+
+selectQuestionById:
+SELECT * FROM game_questions WHERE id = :questionId;
+
+selectActiveGamesCatalog:
+SELECT
+    g.id AS game_id,
+    g.slug AS game_slug,
+    g.title AS game_title,
+    g.age_group AS game_age_group,
+    g.template_id AS template_id,
+    g.world_id AS world_id,
+    w.slug AS world_slug,
+    w.name AS world_name,
+    g.primary_skill_id AS skill_id,
+    sk.name AS skill_name,
+    sk.subject_id AS subject_id,
+    gv.id AS version_id,
+    gv.version_number AS version_number,
+    gv.template_version AS template_version,
+    gv.difficulty AS difficulty,
+    gv.duration_minutes AS duration_minutes,
+    gv.reward_tokens AS reward_tokens,
+    gv.question_count AS question_count,
+    gv.minimum_accuracy AS minimum_accuracy,
+    gv.instructions_json AS instructions_json
+FROM games g
+JOIN worlds w ON w.id = g.world_id
+JOIN skills sk ON sk.id = g.primary_skill_id
+JOIN game_versions gv ON gv.id = g.active_version_id
+WHERE gv.status = 'ACTIVE'
+ORDER BY w.slug ASC, g.title ASC;
+
+selectAllowedSubjectIdsByChild:
+SELECT subject_id FROM child_allowed_subjects
+WHERE family_id = :familyId AND child_id = :childId;
+
+-- Game Sessions & Results
+insertGameSession:
+INSERT INTO game_sessions(id, family_id, child_id, game_version_id, status, started_at, started_monotonic_ms, completed_at, created_at, updated_at)
+VALUES (:id, :familyId, :childId, :gameVersionId, 'IN_PROGRESS', :startedAt, :startedMonotonicMs, NULL, :createdAt, :updatedAt);
+
+selectGameSessionById:
+SELECT * FROM game_sessions
+WHERE family_id = :familyId AND id = :sessionId;
+
+insertGameSessionQuestion:
+INSERT INTO game_session_questions(family_id, session_id, question_id, position, answer_json, correct, answered_at, hints_used)
+VALUES (:familyId, :sessionId, :questionId, :position, NULL, NULL, NULL, 0);
+
+selectGameSessionQuestions:
+SELECT * FROM game_session_questions
+WHERE family_id = :familyId AND session_id = :sessionId
+ORDER BY position ASC;
+
+recordGameSessionAnswer:
+UPDATE game_session_questions
+SET answer_json = :answerJson,
+    correct = :correct,
+    answered_at = :answeredAt,
+    hints_used = :hintsUsed
+WHERE family_id = :familyId AND session_id = :sessionId AND position = :position;
+
+markGameSessionCompleted:
+UPDATE game_sessions
+SET status = 'COMPLETED', completed_at = :completedAt, updated_at = :updatedAt
+WHERE family_id = :familyId AND id = :sessionId;
+
+insertGameResult:
+INSERT INTO game_results(
+    id, family_id, child_id, session_id, correct_count, incorrect_count,
+    accuracy_pct, duration_seconds, passed, xp_awarded, tokens_awarded, created_at
+)
+VALUES (
+    :id, :familyId, :childId, :sessionId, :correctCount, :incorrectCount,
+    :accuracyPct, :durationSeconds, :passed, :xpAwarded, :tokensAwarded, :createdAt
+);
+
+selectGameResultBySession:
+SELECT * FROM game_results
+WHERE family_id = :familyId AND session_id = :sessionId;
+
+selectGameHistoryByChild:
+SELECT
+    gr.*,
+    g.title AS game_title,
+    g.slug AS game_slug,
+    w.name AS world_name,
+    w.slug AS world_slug
+FROM game_results gr
+JOIN game_sessions gs ON gs.id = gr.session_id AND gs.family_id = gr.family_id
+JOIN game_versions gv ON gv.id = gs.game_version_id
+JOIN games g ON g.id = gv.game_id
+JOIN worlds w ON w.id = g.world_id
+WHERE gr.family_id = :familyId AND gr.child_id = :childId
+ORDER BY gr.created_at DESC
+LIMIT :limit OFFSET :offset;
+
+countPassedGamesByChild:
+SELECT COUNT(*) FROM game_results
+WHERE family_id = :familyId AND child_id = :childId AND passed = 1;
+
+countDistinctPassedWorldsByChild:
+SELECT COUNT(DISTINCT g.world_id)
+FROM game_results gr
+JOIN game_sessions gs ON gs.id = gr.session_id AND gs.family_id = gr.family_id
+JOIN game_versions gv ON gv.id = gs.game_version_id
+JOIN games g ON g.id = gv.game_id
+WHERE gr.family_id = :familyId AND gr.child_id = :childId AND gr.passed = 1;
+
+updateChildGameXpAndLevel:
+UPDATE child_profiles
+SET game_xp = :gameXp, game_level = :gameLevel, updated_at = :updatedAt
+WHERE family_id = :familyId AND child_id = :childId;
+
+-- Skill Progression (Strictly Independent of Game Level)
+selectChildSkillProgress:
+SELECT * FROM child_skill_progress
+WHERE family_id = :familyId AND child_id = :childId AND skill_id = :skillId;
+
+selectAllChildSkillProgress:
+SELECT csp.*, sk.slug AS skill_slug, sk.name AS skill_name, sk.subject_id, sk.world_id, sl.level_number, sl.title AS level_title
+FROM child_skill_progress csp
+JOIN skills sk ON sk.id = csp.skill_id
+JOIN skill_levels sl ON sl.id = csp.current_level_id
+WHERE csp.family_id = :familyId AND csp.child_id = :childId
+ORDER BY sk.sort_order ASC;
+
+upsertChildSkillProgress:
+INSERT INTO child_skill_progress(
+    id, family_id, child_id, skill_id, current_level_id, total_attempts,
+    correct_answers, incorrect_answers, total_retries, avg_completion_seconds,
+    latest_assessment_score, retention_due_at, mastery_score, mastery_status, created_at, updated_at
+)
+VALUES (
+    :id, :familyId, :childId, :skillId, :currentLevelId, :totalAttempts,
+    :correctAnswers, :incorrectAnswers, :totalRetries, :avgCompletionSeconds,
+    :latestAssessmentScore, :retentionDueAt, :masteryScore, :masteryStatus, :createdAt, :updatedAt
+)
+ON CONFLICT(child_id, skill_id) DO UPDATE SET
+    current_level_id = excluded.current_level_id,
+    total_attempts = excluded.total_attempts,
+    correct_answers = excluded.correct_answers,
+    incorrect_answers = excluded.incorrect_answers,
+    total_retries = excluded.total_retries,
+    avg_completion_seconds = excluded.avg_completion_seconds,
+    mastery_score = excluded.mastery_score,
+    mastery_status = excluded.mastery_status,
+    updated_at = excluded.updated_at;
+
+insertChildSkillChallengeType:
+INSERT OR IGNORE INTO child_skill_challenge_types(family_id, child_id, skill_level_id, challenge_type, first_passed_at)
+VALUES (:familyId, :childId, :skillLevelId, :challengeType, :firstPassedAt);
+
+selectDistinctChallengeTypesForLevel:
+SELECT challenge_type FROM child_skill_challenge_types
+WHERE family_id = :familyId AND child_id = :childId AND skill_level_id = :skillLevelId;
+
+-- Daily Missions & Achievements
+upsertMission:
+INSERT INTO missions(id, slug, title, type, age_group, criteria_json, reward_tokens, starts_at, ends_at, content_pack_id, created_at, updated_at)
+VALUES (:id, :slug, :title, :type, :ageGroup, :criteriaJson, :rewardTokens, NULL, NULL, :contentPackId, :createdAt, :updatedAt)
+ON CONFLICT(slug) DO UPDATE SET
+    title = excluded.title,
+    type = excluded.type,
+    age_group = excluded.age_group,
+    criteria_json = excluded.criteria_json,
+    reward_tokens = excluded.reward_tokens,
+    updated_at = excluded.updated_at;
+
+selectMissionsByAgeGroup:
+SELECT * FROM missions WHERE age_group = :ageGroup ORDER BY reward_tokens ASC;
+
+selectMissionById:
+SELECT * FROM missions WHERE id = :missionId;
+
+selectChildMissionProgressByPeriod:
+SELECT * FROM child_mission_progress
+WHERE family_id = :familyId AND child_id = :childId AND period_key = :periodKey;
+
+selectSingleChildMissionProgress:
+SELECT * FROM child_mission_progress
+WHERE family_id = :familyId AND child_id = :childId AND mission_id = :missionId AND period_key = :periodKey;
+
+upsertChildMissionProgress:
+INSERT INTO child_mission_progress(
+    id, family_id, child_id, mission_id, period_key, progress, target, status, completed_at, claimed_at, created_at, updated_at
+)
+VALUES (
+    :id, :familyId, :childId, :missionId, :periodKey, :progress, :target, :status, :completedAt, :claimedAt, :createdAt, :updatedAt
+)
+ON CONFLICT(child_id, mission_id, period_key) DO UPDATE SET
+    progress = excluded.progress,
+    status = excluded.status,
+    completed_at = COALESCE(child_mission_progress.completed_at, excluded.completed_at),
+    claimed_at = COALESCE(child_mission_progress.claimed_at, excluded.claimed_at),
+    updated_at = excluded.updated_at;
+
+upsertAchievement:
+INSERT INTO achievements(id, slug, title, description, category, criteria_json, created_at, updated_at)
+VALUES (:id, :slug, :title, :description, :category, :criteriaJson, :createdAt, :updatedAt)
+ON CONFLICT(slug) DO UPDATE SET
+    title = excluded.title,
+    description = excluded.description,
+    category = excluded.category,
+    criteria_json = excluded.criteria_json,
+    updated_at = excluded.updated_at;
+
+selectAllAchievements:
+SELECT * FROM achievements ORDER BY created_at ASC;
+
+selectChildAchievements:
+SELECT ca.*, a.slug, a.title, a.description, a.category
+FROM child_achievements ca
+JOIN achievements a ON a.id = ca.achievement_id
+WHERE ca.family_id = :familyId AND ca.child_id = :childId
+ORDER BY ca.earned_at DESC;
+
+insertChildAchievementIfAbsent:
+INSERT OR IGNORE INTO child_achievements(id, family_id, child_id, achievement_id, earned_at)
+VALUES (:id, :familyId, :childId, :achievementId, :earnedAt);
+
+-- Rewards Catalog & Parent Approvals (ADR-006)
+selectActiveRewardsByFamily:
+SELECT * FROM rewards
+WHERE family_id = :familyId AND is_active = 1
+ORDER BY created_at DESC;
+
+selectRewardById:
+SELECT * FROM rewards
+WHERE family_id = :familyId AND id = :rewardId;
+
+selectPriceTierById:
+SELECT * FROM reward_price_tiers
+WHERE family_id = :familyId AND id = :tierId;
+
+selectRedemptionsByChild:
+SELECT rr.*, r.title AS reward_title, r.type AS reward_type
+FROM redemption_requests rr
+JOIN rewards r ON r.id = rr.reward_id AND r.family_id = rr.family_id
+WHERE rr.family_id = :familyId AND rr.child_id = :childId
+ORDER BY rr.created_at DESC
+LIMIT :limit OFFSET :offset;
+
+selectPendingRedemptionsByFamily:
+SELECT rr.*, r.title AS reward_title, r.type AS reward_type, c.display_name AS child_name
+FROM redemption_requests rr
+JOIN rewards r ON r.id = rr.reward_id AND r.family_id = rr.family_id
+JOIN children c ON c.id = rr.child_id AND c.family_id = rr.family_id
+WHERE rr.family_id = :familyId AND rr.status = 'PENDING_APPROVAL'
+ORDER BY rr.created_at ASC;
+
+reviewRedemptionRequest:
+UPDATE redemption_requests
+SET status = :status,
+    reviewed_by_parent_id = :reviewedByParentId,
+    reviewed_at = :reviewedAt,
+    rejection_reason = :rejectionReason,
+    updated_at = :updatedAt
+WHERE family_id = :familyId AND id = :requestId;
+
+-- ============================================================================
+-- Phase 2 & 3 Named Queries: Courses, Assessments, Mastery Events, Rollback,
+-- PlayControl Policies, Schedules, Usage Limits, Sessions & Local Notifications
+-- ============================================================================
+
+-- Content Pack Versioning & Rollback
+selectAllContentPacks:
+SELECT * FROM content_packs ORDER BY pack_key ASC, version DESC;
+
+updateContentPackStatus:
+UPDATE content_packs
+SET status = :status, activated_at = :activatedAt, updated_at = :updatedAt
+WHERE id = :packId;
+
+selectGameVersionsByContentPack:
+SELECT * FROM game_versions WHERE content_pack_id = :contentPackId;
+
+selectGameVersionsByGame:
+SELECT * FROM game_versions WHERE game_id = :gameId ORDER BY version_number DESC;
+
+updateGameVersionStatus:
+UPDATE game_versions SET status = :status, updated_at = :updatedAt WHERE id = :versionId;
+
+-- Formal Skill & Retention Assessments + Mastery Events
+upsertAssessment:
+INSERT INTO assessments(id, skill_level_id, type, passing_score, time_limit_seconds, content_pack_id, created_at, updated_at)
+VALUES (:id, :skillLevelId, :type, :passingScore, :timeLimitSeconds, :contentPackId, :createdAt, :updatedAt)
+ON CONFLICT(id) DO UPDATE SET
+    passing_score = excluded.passing_score,
+    time_limit_seconds = excluded.time_limit_seconds,
+    updated_at = excluded.updated_at;
+
+selectAssessmentsBySkillLevel:
+SELECT * FROM assessments WHERE skill_level_id = :skillLevelId;
+
+selectAssessmentById:
+SELECT * FROM assessments WHERE id = :assessmentId;
+
+insertAssessmentAttempt:
+INSERT INTO assessment_attempts(
+    id, family_id, child_id, assessment_id, started_at, submitted_at,
+    score_pct, passed, independent, retry_count, answers_json, created_at
+)
+VALUES (
+    :id, :familyId, :childId, :assessmentId, :startedAt, :submittedAt,
+    :scorePct, :passed, :independent, :retryCount, :answersJson, :createdAt
+);
+
+selectAssessmentAttemptsByChild:
+SELECT * FROM assessment_attempts
+WHERE family_id = :familyId AND child_id = :childId
+ORDER BY created_at DESC;
+
+insertSkillMasteryEvent:
+INSERT INTO skill_mastery_events(id, family_id, child_id, skill_level_id, event, score_breakdown_json, settings_version, created_at)
+VALUES (:id, :familyId, :childId, :skillLevelId, :event, :scoreBreakdownJson, :settingsVersion, :createdAt);
+
+selectSkillMasteryEventsByChild:
+SELECT * FROM skill_mastery_events
+WHERE family_id = :familyId AND child_id = :childId
+ORDER BY created_at DESC;
+
+updateChildSkillProgressAssessment:
+UPDATE child_skill_progress
+SET latest_assessment_score = :latestAssessmentScore,
+    retention_due_at = :retentionDueAt,
+    mastery_score = :masteryScore,
+    mastery_status = :masteryStatus,
+    updated_at = :updatedAt
+WHERE family_id = :familyId AND child_id = :childId AND skill_id = :skillId;
+
+-- Self-Paced Courses, Lessons & Certificates
+upsertCourse:
+INSERT INTO courses(
+    id, slug, title, description, age_group, subject_id, objectives_json,
+    cover_asset_id, min_assessment_score, completion_bonus_tokens, content_pack_id, created_at, updated_at
+)
+VALUES (
+    :id, :slug, :title, :description, :ageGroup, :subjectId, :objectivesJson,
+    NULL, :minAssessmentScore, :completionBonusTokens, :contentPackId, :createdAt, :updatedAt
+)
+ON CONFLICT(slug) DO UPDATE SET
+    title = excluded.title,
+    description = excluded.description,
+    age_group = excluded.age_group,
+    subject_id = excluded.subject_id,
+    objectives_json = excluded.objectives_json,
+    min_assessment_score = excluded.min_assessment_score,
+    completion_bonus_tokens = excluded.completion_bonus_tokens,
+    content_pack_id = excluded.content_pack_id,
+    updated_at = excluded.updated_at;
+
+selectCourseBySlug:
+SELECT * FROM courses WHERE slug = :slug;
+
+selectCourseById:
+SELECT * FROM courses WHERE id = :courseId;
+
+selectCoursesByAgeGroup:
+SELECT c.*, s.name AS subject_name
+FROM courses c
+JOIN subjects s ON s.id = c.subject_id
+WHERE c.age_group = :ageGroup
+ORDER BY c.title ASC;
+
+selectAllCourses:
+SELECT c.*, s.name AS subject_name
+FROM courses c
+JOIN subjects s ON s.id = c.subject_id
+ORDER BY c.age_group ASC, c.title ASC;
+
+upsertLesson:
+INSERT INTO lessons(
+    id, course_id, sort_order, title, content_type, content_json,
+    practice_json, required_practice_accuracy, reward_tokens, created_at, updated_at
+)
+VALUES (
+    :id, :courseId, :sortOrder, :title, :contentType, :contentJson,
+    :practiceJson, :requiredPracticeAccuracy, :rewardTokens, :createdAt, :updatedAt
+)
+ON CONFLICT(course_id, sort_order) DO UPDATE SET
+    title = excluded.title,
+    content_type = excluded.content_type,
+    content_json = excluded.content_json,
+    practice_json = excluded.practice_json,
+    required_practice_accuracy = excluded.required_practice_accuracy,
+    reward_tokens = excluded.reward_tokens,
+    updated_at = excluded.updated_at;
+
+selectLessonsByCourse:
+SELECT * FROM lessons WHERE course_id = :courseId ORDER BY sort_order ASC;
+
+selectLessonById:
+SELECT * FROM lessons WHERE id = :lessonId;
+
+upsertCourseAssessment:
+INSERT INTO course_assessments(id, course_id, passing_score, questions_json, reward_tokens, created_at, updated_at)
+VALUES (:id, :courseId, :passingScore, :questionsJson, :rewardTokens, :createdAt, :updatedAt)
+ON CONFLICT(id) DO UPDATE SET
+    passing_score = excluded.passing_score,
+    questions_json = excluded.questions_json,
+    reward_tokens = excluded.reward_tokens,
+    updated_at = excluded.updated_at;
+
+selectCourseAssessmentByCourse:
+SELECT * FROM course_assessments WHERE course_id = :courseId LIMIT 1;
+
+insertCourseEnrollmentIfAbsent:
+INSERT OR IGNORE INTO course_enrollments(id, family_id, child_id, course_id, status, enrolled_at, completed_at, created_at, updated_at)
+VALUES (:id, :familyId, :childId, :courseId, 'ENROLLED', :enrolledAt, NULL, :createdAt, :updatedAt);
+
+selectCourseEnrollment:
+SELECT * FROM course_enrollments
+WHERE family_id = :familyId AND child_id = :childId AND course_id = :courseId;
+
+selectEnrollmentsByChild:
+SELECT * FROM course_enrollments
+WHERE family_id = :familyId AND child_id = :childId;
+
+updateCourseEnrollmentStatus:
+UPDATE course_enrollments
+SET status = :status, completed_at = :completedAt, updated_at = :updatedAt
+WHERE family_id = :familyId AND id = :enrollmentId;
+
+selectLessonProgressByChildAndLesson:
+SELECT * FROM lesson_progress
+WHERE family_id = :familyId AND child_id = :childId AND lesson_id = :lessonId;
+
+selectLessonProgressByCourse:
+SELECT lp.*
+FROM lesson_progress lp
+JOIN lessons l ON l.id = lp.lesson_id
+WHERE lp.family_id = :familyId AND lp.child_id = :childId AND l.course_id = :courseId;
+
+upsertLessonProgress:
+INSERT INTO lesson_progress(
+    id, family_id, child_id, lesson_id, content_viewed, practice_attempts,
+    best_practice_accuracy, practice_passed, completed_at, created_at, updated_at
+)
+VALUES (
+    :id, :familyId, :childId, :lessonId, :contentViewed, :practiceAttempts,
+    :bestPracticeAccuracy, :practicePassed, :completedAt, :createdAt, :updatedAt
+)
+ON CONFLICT(child_id, lesson_id) DO UPDATE SET
+    content_viewed = MAX(lesson_progress.content_viewed, excluded.content_viewed),
+    practice_attempts = excluded.practice_attempts,
+    best_practice_accuracy = MAX(lesson_progress.best_practice_accuracy, excluded.best_practice_accuracy),
+    practice_passed = MAX(lesson_progress.practice_passed, excluded.practice_passed),
+    completed_at = COALESCE(lesson_progress.completed_at, excluded.completed_at),
+    updated_at = excluded.updated_at;
+
+insertCourseCompletion:
+INSERT INTO course_completions(id, family_id, child_id, enrollment_id, final_score, certificate_code, tokens_awarded, created_at)
+VALUES (:id, :familyId, :childId, :enrollmentId, :finalScore, :certificateCode, :tokensAwarded, :createdAt);
+
+selectCourseCompletionByEnrollment:
+SELECT * FROM course_completions
+WHERE family_id = :familyId AND enrollment_id = :enrollmentId;
+
+selectCourseCompletionsByChild:
+SELECT cc.*, c.title AS course_title
+FROM course_completions cc
+JOIN course_enrollments ce ON ce.id = cc.enrollment_id AND ce.family_id = cc.family_id
+JOIN courses c ON c.id = ce.course_id
+WHERE cc.family_id = :familyId AND cc.child_id = :childId
+ORDER BY cc.created_at DESC;
+
+-- PlayControl Policies, Schedules, Usage Limits, Sessions & Approvals
+updateParentalPolicy:
+UPDATE parental_policies
+SET lock_by_default = :lockByDefault,
+    require_approval = :requireApproval,
+    min_session_minutes = :minSessionMinutes,
+    max_session_minutes = :maxSessionMinutes,
+    max_daily_minutes = :maxDailyMinutes,
+    max_weekly_minutes = :maxWeeklyMinutes,
+    grant_window_minutes = :grantWindowMinutes,
+    policy_version = policy_version + 1,
+    updated_at = :updatedAt
+WHERE family_id = :familyId AND child_id = :childId;
+
+deleteSchedulesForPolicy:
+DELETE FROM gaming_schedules WHERE family_id = :familyId AND policy_id = :policyId;
+
+insertGamingSchedule:
+INSERT INTO gaming_schedules(id, family_id, policy_id, day_of_week, start_local, end_local, created_at, updated_at)
+VALUES (:id, :familyId, :policyId, :dayOfWeek, :startLocal, :endLocal, :createdAt, :updatedAt);
+
+selectSchedulesByPolicy:
+SELECT * FROM gaming_schedules
+WHERE family_id = :familyId AND policy_id = :policyId
+ORDER BY day_of_week ASC, start_local ASC;
+
+deleteControlledApplication:
+DELETE FROM controlled_applications WHERE family_id = :familyId AND id = :appId;
+
+selectControlledApplicationById:
+SELECT * FROM controlled_applications WHERE family_id = :familyId AND id = :appId;
+
+selectControlledAppDomainsByApp:
+SELECT * FROM controlled_app_domains WHERE family_id = :familyId AND controlled_app_id = :appId;
+
+insertControlledAppDomain:
+INSERT OR IGNORE INTO controlled_app_domains(id, family_id, controlled_app_id, domain, ios_web_token_blob, ios_web_token_sha256, created_at)
+VALUES (:id, :familyId, :controlledAppId, :domain, :iosWebTokenBlob, :iosWebTokenSha256, :createdAt);
+
+selectInFlightRedemptionMinutesByChild:
+SELECT COALESCE(SUM(COALESCE(approved_minutes, requested_minutes, 0)), 0)
+FROM redemption_requests
+WHERE family_id = :familyId AND child_id = :childId
+  AND status IN ('PENDING_APPROVAL', 'APPROVED', 'ACTIVE')
+  AND requested_minutes IS NOT NULL;
+
+selectDailyUsageSumForDate:
+SELECT COALESCE(SUM(minutes_used), 0)
+FROM daily_usage_records
+WHERE family_id = :familyId AND child_id = :childId AND usage_date_local = :dateLocal AND source = 'SESSION_LEDGER';
+
+selectUsageSumForDateRange:
+SELECT COALESCE(SUM(minutes_used), 0)
+FROM daily_usage_records
+WHERE family_id = :familyId AND child_id = :childId
+  AND usage_date_local >= :startDateLocal AND usage_date_local <= :endDateLocal
+  AND source = 'SESSION_LEDGER';
+
+upsertDailyUsageRecord:
+INSERT INTO daily_usage_records(id, family_id, child_id, controlled_app_id, usage_date_local, minutes_used, sessions_count, source, created_at, updated_at)
+VALUES (:id, :familyId, :childId, :controlledAppId, :usageDateLocal, :minutesUsed, :sessionsCount, 'SESSION_LEDGER', :createdAt, :updatedAt)
+ON CONFLICT(child_id, controlled_app_id, usage_date_local, source) DO UPDATE SET
+    minutes_used = daily_usage_records.minutes_used + excluded.minutes_used,
+    sessions_count = daily_usage_records.sessions_count + excluded.sessions_count,
+    updated_at = excluded.updated_at;
+
+approveRedemptionRequest:
+UPDATE redemption_requests
+SET status = 'APPROVED',
+    price_tier_id = :priceTierId,
+    token_cost = :tokenCost,
+    approved_minutes = :approvedMinutes,
+    reviewed_by_parent_id = :reviewedByParentId,
+    reviewed_at = :reviewedAt,
+    grant_expires_at = :grantExpiresAt,
+    updated_at = :updatedAt
+WHERE family_id = :familyId AND id = :requestId;
+
+selectActiveRedemptionSessionsByFamily:
+SELECT rs.*, c.display_name AS child_name, ca.display_name AS app_name
+FROM redemption_sessions rs
+JOIN children c ON c.id = rs.child_id AND c.family_id = rs.family_id
+JOIN controlled_applications ca ON ca.id = rs.controlled_app_id AND ca.family_id = rs.family_id
+WHERE rs.family_id = :familyId AND rs.status = 'ACTIVE'
+ORDER BY rs.started_at DESC;
+
+selectActiveRedemptionSessionByChild:
+SELECT * FROM redemption_sessions
+WHERE family_id = :familyId AND child_id = :childId AND status = 'ACTIVE'
+LIMIT 1;
+
+selectRedemptionSessionById:
+SELECT * FROM redemption_sessions
+WHERE family_id = :familyId AND id = :sessionId;
+
+completeOrRevokeRedemptionSession:
+UPDATE redemption_sessions
+SET ended_at = :endedAt,
+    minutes_used = :minutesUsed,
+    end_reason = :endReason,
+    status = :status,
+    updated_at = :updatedAt
+WHERE family_id = :familyId AND id = :sessionId;
+
+selectUnstartedApprovedOrPendingByFamily:
+SELECT * FROM redemption_requests
+WHERE family_id = :familyId AND status IN ('PENDING_APPROVAL', 'APPROVED');
+
+selectUnstartedApprovedOrPendingByChild:
+SELECT * FROM redemption_requests
+WHERE family_id = :familyId AND child_id = :childId AND status IN ('PENDING_APPROVAL', 'APPROVED');
+
+selectExpiredApprovedGrants:
+SELECT * FROM redemption_requests
+WHERE family_id = :familyId AND status = 'APPROVED' AND grant_expires_at IS NOT NULL AND grant_expires_at <= :nowUtc;
+
+-- Local Notifications & Weekly Parent Summaries
+insertLocalNotification:
+INSERT INTO notifications_local(id, family_id, recipient, type, title, body, read_at, created_at)
+VALUES (:id, :familyId, :recipient, :type, :title, :body, NULL, :createdAt);
+
+selectNotificationsByRecipient:
+SELECT * FROM notifications_local
+WHERE family_id = :familyId AND recipient = :recipient
+ORDER BY created_at DESC
+LIMIT :limit;
+
+markNotificationRead:
+UPDATE notifications_local SET read_at = :readAt WHERE family_id = :familyId AND id = :notificationId;
+
+
+

@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SkillQuestContentPack",
+  "type": "object",
+  "required": [
+    "packKey",
+    "version",
+    "schemaVersion",
+    "minAppVersion",
+    "ageGroups",
+    "subjects",
+    "worlds",
+    "skills",
+    "games",
+    "missions"
+  ],
+  "properties": {
+    "packKey": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "version": { "type": "integer", "minimum": 1 },
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "minAppVersion": { "type": "string" },
+    "ageGroups": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "enum": ["EXPLORER_4_6", "ADVENTURER_7_9", "CHAMPION_10_13"] }
+    },
+    "subjects": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["slug", "name", "sortOrder"],
+        "properties": {
+          "slug": { "type": "string" },
+          "name": { "type": "string" },
+          "sortOrder": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "worlds": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["slug", "name", "subjectSlug", "themeKey"],
+        "properties": {
+          "slug": { "type": "string" },
+          "name": { "type": "string" },
+          "subjectSlug": { "type": "string" },
+          "themeKey": { "type": "string" }
+        }
+      }
+    },
+    "skills": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["slug", "subjectSlug", "worldSlug", "name", "ageGroup", "sortOrder", "levels"],
+        "properties": {
+          "slug": { "type": "string" },
+          "subjectSlug": { "type": "string" },
+          "worldSlug": { "type": "string" },
+          "name": { "type": "string" },
+          "ageGroup": { "enum": ["EXPLORER_4_6", "ADVENTURER_7_9", "CHAMPION_10_13"] },
+          "prerequisiteSkillSlug": { "type": ["string", "null"] },
+          "sortOrder": { "type": "integer" },
+          "levels": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["levelNumber", "title", "difficulty", "minAssessmentScore", "requiredChallengeTypes", "requiresRetentionPass", "masteryRewardTokens"],
+              "properties": {
+                "levelNumber": { "type": "integer", "minimum": 1 },
+                "title": { "type": "string" },
+                "difficulty": { "enum": ["EASY", "MEDIUM", "HARD", "EXPERT"] },
+                "minAssessmentScore": { "type": "number", "minimum": 50, "maximum": 100 },
+                "requiredChallengeTypes": { "type": "integer", "minimum": 1 },
+                "requiresRetentionPass": { "type": "boolean" },
+                "masteryRewardTokens": { "type": "integer", "minimum": 1, "maximum": 100 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "games": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "slug",
+          "worldSlug",
+          "primarySkillSlug",
+          "title",
+          "ageGroup",
+          "templateId",
+          "templateVersion",
+          "versionNumber",
+          "difficulty",
+          "durationMinutes",
+          "rewardTokens",
+          "minimumAccuracy",
+          "instructions",
+          "questions"
+        ],
+        "properties": {
+          "slug": { "type": "string" },
+          "worldSlug": { "type": "string" },
+          "primarySkillSlug": { "type": "string" },
+          "title": { "type": "string" },
+          "ageGroup": { "enum": ["EXPLORER_4_6", "ADVENTURER_7_9", "CHAMPION_10_13"] },
+          "templateId": { "enum": ["QUIZ_ADVENTURE", "VISUAL_BUILDER", "SPELLING_READING", "LOGIC_PUZZLE"] },
+          "templateVersion": { "type": "integer", "minimum": 1 },
+          "versionNumber": { "type": "integer", "minimum": 1 },
+          "difficulty": { "enum": ["EASY", "MEDIUM", "HARD", "EXPERT"] },
+          "durationMinutes": { "type": "integer", "minimum": 1, "maximum": 60 },
+          "rewardTokens": { "type": "integer", "minimum": 1, "maximum": 50 },
+          "minimumAccuracy": { "type": "number", "minimum": 50, "maximum": 100 },
+          "instructions": { "type": "string" },
+          "questions": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["id", "prompt", "options", "correctAnswer", "explanation"],
+              "properties": {
+                "id": { "type": "string" },
+                "prompt": { "type": "string" },
+                "options": { "type": "array", "minItems": 2, "items": { "type": "string" } },
+                "correctAnswer": { "type": "string" },
+                "explanation": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "missions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["slug", "title", "type", "ageGroup", "targetCount", "rewardTokens"],
+        "properties": {
+          "slug": { "type": "string" },
+          "title": { "type": "string" },
+          "type": { "enum": ["DAILY", "WEEKLY", "SEASONAL"] },
+          "ageGroup": { "enum": ["EXPLORER_4_6", "ADVENTURER_7_9", "CHAMPION_10_13"] },
+          "targetCount": { "type": "integer", "minimum": 1 },
+          "rewardTokens": { "type": "integer", "minimum": 1, "maximum": 100 }
+        }
+      }
+    },
+    "achievements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["slug", "title", "description", "category", "ruleType", "threshold"],
+        "properties": {
+          "slug": { "type": "string" },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "category": { "type": "string" },
+          "ruleType": { "enum": ["GAMES_PASSED", "PERFECT_ACCURACY", "DISTINCT_WORLDS", "TOKENS_EARNED"] },
+          "threshold": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "courses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["slug", "title", "description", "ageGroup", "subjectSlug", "objectives", "minAssessmentScore", "completionBonusTokens", "lessons", "assessment"],
+        "properties": {
+          "slug": { "type": "string" },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "ageGroup": { "enum": ["EXPLORER_4_6", "ADVENTURER_7_9", "CHAMPION_10_13"] },
+          "subjectSlug": { "type": "string" },
+          "objectives": { "type": "array", "items": { "type": "string" } },
+          "minAssessmentScore": { "type": "number", "minimum": 50, "maximum": 100 },
+          "completionBonusTokens": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "lessons": { "type": "array", "minItems": 1 },
+          "assessment": { "type": "object" }
+        }
+      }
+    }
+  }
+}

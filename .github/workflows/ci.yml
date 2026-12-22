@@ -1,0 +1,56 @@
+name: SkillQuest + PlayControl CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  core-and-android:
+    name: Shared Core (JVM/SQLite) & Android App
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify SQLDelight Schema & Migrations
+        run: ./gradlew :shared:verifyCommonMainSkillQuestDatabaseMigration
+
+      - name: Run KMP Shared Core Automated Test Suite (Real SQLite)
+        run: ./gradlew :shared:jvmTest
+
+      - name: Validate Bundled Content Packs
+        run: ./gradlew :tools:content-validator:run --args="content"
+
+      - name: Assemble Android Debug APK & Unit Tests
+        run: ./gradlew :androidApp:testDebugUnitTest :androidApp:assembleDebug
+
+  ios-framework-and-app:
+    name: iOS KMP Framework (SKIE) & SwiftUI Compile Check
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build iOS Simulator KMP Framework (with Touchlab SKIE)
+        run: ./gradlew :shared:linkDebugFrameworkIosSimulatorArm64
+
+      - name: Typecheck iOS SwiftUI Sources
+        run: swiftc -typecheck iosApp/SkillQuestIOS/Sources/**/*.swift -target arm64-apple-ios16.0-simulator -sdk $(xcrun --sdk iphonesimulator --show-sdk-path)

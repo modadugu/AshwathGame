@@ -1,0 +1,682 @@
+{
+  "packKey": "starter-worlds-pack",
+  "version": 3,
+  "schemaVersion": 1,
+  "minAppVersion": "0.1.0",
+  "ageGroups": ["EXPLORER_4_6", "ADVENTURER_7_9", "CHAMPION_10_13"],
+  "subjects": [
+    { "slug": "mathematics", "name": "Mathematics", "sortOrder": 1 },
+    { "slug": "language-arts", "name": "Reading & Language", "sortOrder": 2 },
+    { "slug": "science", "name": "Science & Discovery", "sortOrder": 3 },
+    { "slug": "logic-coding", "name": "Logic & Coding", "sortOrder": 4 }
+  ],
+  "worlds": [
+    { "slug": "math-kingdom", "name": "Math Kingdom", "subjectSlug": "mathematics", "themeKey": "castle_gold" },
+    { "slug": "word-explorer", "name": "Word Explorer", "subjectSlug": "language-arts", "themeKey": "jungle_emerald" },
+    { "slug": "science-galaxy", "name": "Science Galaxy", "subjectSlug": "science", "themeKey": "nebula_cyan" },
+    { "slug": "logic-universe", "name": "Logic Universe", "subjectSlug": "logic-coding", "themeKey": "circuit_violet" }
+  ],
+  "skills": [
+    {
+      "slug": "counting-foundations",
+      "subjectSlug": "mathematics",
+      "worldSlug": "math-kingdom",
+      "name": "Counting & Number Sense",
+      "ageGroup": "EXPLORER_4_6",
+      "prerequisiteSkillSlug": null,
+      "sortOrder": 1,
+      "levels": [
+        { "levelNumber": 1, "title": "Count & Add Within 10", "difficulty": "EASY", "minAssessmentScore": 80.0, "requiredChallengeTypes": 2, "requiresRetentionPass": true, "masteryRewardTokens": 30 }
+      ]
+    },
+    {
+      "slug": "multiplication",
+      "subjectSlug": "mathematics",
+      "worldSlug": "math-kingdom",
+      "name": "Multiplication Mastery",
+      "ageGroup": "ADVENTURER_7_9",
+      "prerequisiteSkillSlug": null,
+      "sortOrder": 2,
+      "levels": [
+        { "levelNumber": 1, "title": "Times Tables 2-10", "difficulty": "MEDIUM", "minAssessmentScore": 80.0, "requiredChallengeTypes": 2, "requiresRetentionPass": true, "masteryRewardTokens": 30 }
+      ]
+    },
+    {
+      "slug": "fractions-ratios",
+      "subjectSlug": "mathematics",
+      "worldSlug": "math-kingdom",
+      "name": "Fractions & Proportions",
+      "ageGroup": "CHAMPION_10_13",
+      "prerequisiteSkillSlug": null,
+      "sortOrder": 3,
+      "levels": [
+        { "levelNumber": 1, "title": "Equivalent & Added Fractions", "difficulty": "HARD", "minAssessmentScore": 80.0, "requiredChallengeTypes": 2, "requiresRetentionPass": true, "masteryRewardTokens": 30 }
+      ]
+    },
+    {
+      "slug": "phonics-alphabet",
+      "subjectSlug": "language-arts",
+      "worldSlug": "word-explorer",
+      "name": "Alphabet & Phonics",
+      "ageGroup": "EXPLORER_4_6",
+      "prerequisiteSkillSlug": null,
+      "sortOrder": 1,
+      "levels": [
+        { "levelNumber": 1, "title": "Beginning Letter Sounds", "difficulty": "EASY", "minAssessmentScore": 80.0, "requiredChallengeTypes": 2, "requiresRetentionPass": true, "masteryRewardTokens": 30 }
+      ]
+    },
+    {
+      "slug": "spelling-patterns",
+      "subjectSlug": "language-arts",
+      "worldSlug": "word-explorer",
+      "name": "Spelling & Word Patterns",
+      "ageGroup": "ADVENTURER_7_9",
+      "prerequisiteSkillSlug": null,
+      "sortOrder": 2,
+      "levels": [
+        { "levelNumber": 1, "title": "Vowel Teams & Blends", "difficulty": "MEDIUM", "minAssessmentScore": 80.0, "requiredChallengeTypes": 2, "requiresRetentionPass": true, "masteryRewardTokens": 30 }
+      ]
+    },
+    {
+      "slug": "reading-inference",
+      "subjectSlug": "language-arts",
+      "worldSlug": "word-explorer",
+      "name": "Reading Comprehension & Inference",
+      "ageGroup": "CHAMPION_10_13",
+      "prerequisiteSkillSlug": null,
+      "sortOrder": 3,
+      "levels": [
+        { "levelNumber": 1, "title": "Main Idea & Evidence", "difficulty": "HARD", "minAssessmentScore": 80.0, "requiredChallengeTypes": 2, "requiresRetentionPass": true, "masteryRewardTokens": 30 }
+      ]
+    },
+    {
+      "slug": "living-nature",
+      "subjectSlug": "science",
+      "worldSlug": "science-galaxy",
+      "name": "Animals, Plants & Seasons",
+      "ageGroup": "EXPLORER_4_6",
+      "prerequisiteSkillSlug": null,
+      "sortOrder": 1,
+      "levels": [
+        { "levelNumber": 1, "title": "Habitats & Weather", "difficulty": "EASY", "minAssessmentScore": 80.0, "requiredChallengeTypes": 2, "requiresRetentionPass": true, "masteryRewardTokens": 30 }
+      ]
+    },
+    {
+      "slug": "solar-system",
+      "subjectSlug": "science",
+      "worldSlug": "science-galaxy",
+      "name": "Solar System & Planets",
+      "ageGroup": "ADVENTURER_7_9",
+      "prerequisiteSkillSlug": null,
+      "sortOrder": 2,
+      "levels": [
+        { "levelNumber": 1, "title": "Inner & Outer Planets", "difficulty": "MEDIUM", "minAssessmentScore": 80.0, "requiredChallengeTypes": 2, "requiresRetentionPass": true, "masteryRewardTokens": 30 }
+      ]
+    },
+    {
+      "slug": "human-biology",
+      "subjectSlug": "science",
+      "worldSlug": "science-galaxy",
+      "name": "Human Body Systems",
+      "ageGroup": "CHAMPION_10_13",
+      "prerequisiteSkillSlug": null,
+      "sortOrder": 3,
+      "levels": [
+        { "levelNumber": 1, "title": "Circulatory, Nervous & Respiratory Systems", "difficulty": "HARD", "minAssessmentScore": 80.0, "requiredChallengeTypes": 2, "requiresRetentionPass": true, "masteryRewardTokens": 30 }
+      ]
+    },
+    {
+      "slug": "visual-memory",
+      "subjectSlug": "logic-coding",
+      "worldSlug": "logic-universe",
+      "name": "Memory & Shape Matching",
+      "ageGroup": "EXPLORER_4_6",
+      "prerequisiteSkillSlug": null,
+      "sortOrder": 1,
+      "levels": [
+        { "levelNumber": 1, "title": "Pair & Shape Recall", "difficulty": "EASY", "minAssessmentScore": 80.0, "requiredChallengeTypes": 2, "requiresRetentionPass": true, "masteryRewardTokens": 30 }
+      ]
+    },
+    {
+      "slug": "sequence-recognition",
+      "subjectSlug": "logic-coding",
+      "worldSlug": "logic-universe",
+      "name": "Pattern & Sequence Logic",
+      "ageGroup": "ADVENTURER_7_9",
+      "prerequisiteSkillSlug": null,
+      "sortOrder": 2,
+      "levels": [
+        { "levelNumber": 1, "title": "Growing & Alternating Patterns", "difficulty": "MEDIUM", "minAssessmentScore": 80.0, "requiredChallengeTypes": 2, "requiresRetentionPass": true, "masteryRewardTokens": 30 }
+      ]
+    },
+    {
+      "slug": "pattern-algorithms",
+      "subjectSlug": "logic-coding",
+      "worldSlug": "logic-universe",
+      "name": "Algorithms & Cipher Logic",
+      "ageGroup": "CHAMPION_10_13",
+      "prerequisiteSkillSlug": null,
+      "sortOrder": 3,
+      "levels": [
+        { "levelNumber": 1, "title": "Algorithmic Deduction", "difficulty": "HARD", "minAssessmentScore": 80.0, "requiredChallengeTypes": 2, "requiresRetentionPass": true, "masteryRewardTokens": 30 }
+      ]
+    }
+  ],
+  "games": [
+    {
+      "slug": "number-quest",
+      "worldSlug": "math-kingdom",
+      "primarySkillSlug": "counting-foundations",
+      "title": "Number Quest",
+      "ageGroup": "EXPLORER_4_6",
+      "templateId": "QUIZ_ADVENTURE",
+      "templateVersion": 1,
+      "versionNumber": 1,
+      "difficulty": "EASY",
+      "durationMinutes": 5,
+      "rewardTokens": 10,
+      "minimumAccuracy": 66.0,
+      "instructions": "Pick the treasure chest with the matching number!",
+      "questions": [
+        { "id": "nq-1", "prompt": "What number comes right after 7?", "options": ["6", "8", "9"], "correctAnswer": "8", "explanation": "Counting up one from 7 gives 8!" },
+        { "id": "nq-2", "prompt": "How many stars are in 3 + 2?", "options": ["4", "5", "6"], "correctAnswer": "5", "explanation": "3 stars plus 2 stars makes 5 stars." },
+        { "id": "nq-3", "prompt": "Which number is greater: 9 or 4?", "options": ["4", "9", "They are equal"], "correctAnswer": "9", "explanation": "9 is larger than 4." }
+      ]
+    },
+    {
+      "slug": "multiplication-challenge",
+      "worldSlug": "math-kingdom",
+      "primarySkillSlug": "multiplication",
+      "title": "Multiplication Challenge",
+      "ageGroup": "ADVENTURER_7_9",
+      "templateId": "QUIZ_ADVENTURE",
+      "templateVersion": 1,
+      "versionNumber": 1,
+      "difficulty": "MEDIUM",
+      "durationMinutes": 8,
+      "rewardTokens": 10,
+      "minimumAccuracy": 66.0,
+      "instructions": "Solve each multiplication gate to cross the castle drawbridge.",
+      "questions": [
+        { "id": "mc-1", "prompt": "6 × 7 = ?", "options": ["36", "42", "48", "49"], "correctAnswer": "42", "explanation": "6 groups of 7 equals 42." },
+        { "id": "mc-2", "prompt": "8 × 9 = ?", "options": ["64", "72", "81", "79"], "correctAnswer": "72", "explanation": "8 times 9 equals 72." },
+        { "id": "mc-3", "prompt": "7 × 8 = ?", "options": ["54", "56", "63", "48"], "correctAnswer": "56", "explanation": "7 groups of 8 equals 56." }
+      ]
+    },
+    {
+      "slug": "fraction-ninja",
+      "worldSlug": "math-kingdom",
+      "primarySkillSlug": "fractions-ratios",
+      "title": "Fraction Ninja",
+      "ageGroup": "CHAMPION_10_13",
+      "templateId": "VISUAL_BUILDER",
+      "templateVersion": 1,
+      "versionNumber": 1,
+      "difficulty": "HARD",
+      "durationMinutes": 10,
+      "rewardTokens": 15,
+      "minimumAccuracy": 66.0,
+      "instructions": "Select the exact fraction tile that completes or matches the target slice.",
+      "questions": [
+        { "id": "fn-1", "prompt": "Build an equivalent fraction to 3/4:", "options": ["6/8", "4/6", "5/8", "9/16"], "correctAnswer": "6/8", "explanation": "Multiplying numerator and denominator of 3/4 by 2 gives 6/8." },
+        { "id": "fn-2", "prompt": "Which tile completes a whole (1) when added to 3/8?", "options": ["3/8", "5/8", "4/8", "7/8"], "correctAnswer": "5/8", "explanation": "3/8 + 5/8 = 8/8 = 1." },
+        { "id": "fn-3", "prompt": "What is 1/2 + 1/3 in simplest form?", "options": ["2/5", "5/6", "3/5", "4/6"], "correctAnswer": "5/6", "explanation": "3/6 + 2/6 = 5/6." }
+      ]
+    },
+    {
+      "slug": "alphabet-adventure",
+      "worldSlug": "word-explorer",
+      "primarySkillSlug": "phonics-alphabet",
+      "title": "Alphabet Adventure",
+      "ageGroup": "EXPLORER_4_6",
+      "templateId": "VISUAL_BUILDER",
+      "templateVersion": 1,
+      "versionNumber": 1,
+      "difficulty": "EASY",
+      "durationMinutes": 5,
+      "rewardTokens": 10,
+      "minimumAccuracy": 66.0,
+      "instructions": "Place the letter tile that starts each picture word!",
+      "questions": [
+        { "id": "aa-1", "prompt": "Which letter tile starts APPLE?", "options": ["A", "B", "M"], "correctAnswer": "A", "explanation": "Apple begins with the /a/ sound and letter A." },
+        { "id": "aa-2", "prompt": "Which letter tile starts SUN?", "options": ["T", "S", "P"], "correctAnswer": "S", "explanation": "Sun begins with the /s/ sound and letter S." },
+        { "id": "aa-3", "prompt": "Which letter tile starts FROG?", "options": ["F", "G", "R"], "correctAnswer": "F", "explanation": "Frog starts with the letter F." }
+      ]
+    },
+    {
+      "slug": "spelling-challenge",
+      "worldSlug": "word-explorer",
+      "primarySkillSlug": "spelling-patterns",
+      "title": "Spelling Challenge",
+      "ageGroup": "ADVENTURER_7_9",
+      "templateId": "SPELLING_READING",
+      "templateVersion": 1,
+      "versionNumber": 1,
+      "difficulty": "MEDIUM",
+      "durationMinutes": 8,
+      "rewardTokens": 10,
+      "minimumAccuracy": 66.0,
+      "instructions": "Read the clue and pick the correctly spelled word.",
+      "questions": [
+        { "id": "sc-1", "prompt": "Clue: A bright flash in a thunderstorm — choose the correct spelling:", "options": ["Lightening", "Lightning", "Litening", "Lightnin"], "correctAnswer": "Lightning", "explanation": "Lightning has no 'e' after the 't' (unlike 'lightening' a load)." },
+        { "id": "sc-2", "prompt": "Clue: A person you live next door to — choose the correct spelling:", "options": ["Nieghbor", "Neighbor", "Naybor", "Neigbor"], "correctAnswer": "Neighbor", "explanation": "'Neighbor' uses the 'eigh' spelling for the long-A sound." },
+        { "id": "sc-3", "prompt": "Clue: Something needed or required — choose the correct spelling:", "options": ["Neccessary", "Necessary", "Necesary", "Nessessary"], "correctAnswer": "Necessary", "explanation": "Remember: one Collar (c) and two Sleeves (s) -> Necessary." }
+      ]
+    },
+    {
+      "slug": "reading-comprehension",
+      "worldSlug": "word-explorer",
+      "primarySkillSlug": "reading-inference",
+      "title": "Reading Comprehension",
+      "ageGroup": "CHAMPION_10_13",
+      "templateId": "SPELLING_READING",
+      "templateVersion": 1,
+      "versionNumber": 1,
+      "difficulty": "HARD",
+      "durationMinutes": 10,
+      "rewardTokens": 15,
+      "minimumAccuracy": 66.0,
+      "instructions": "Analyze the short passage carefully and answer using textual evidence.",
+      "questions": [
+        { "id": "rc-1", "prompt": "Passage: 'Although desert cacti appear dormant during dry months, shallow roots spread yards wide just beneath the sand to capture brief rainfall within minutes.' What is the main adaptation described?", "options": ["Deep taproots reaching underground rivers", "Wide shallow roots that rapidly absorb brief rain", "Shedding spines during winter", "Storing sand inside stems"], "correctAnswer": "Wide shallow roots that rapidly absorb brief rain", "explanation": "The passage explains that wide shallow roots capture brief rain quickly." },
+        { "id": "rc-2", "prompt": "Passage: 'Maya checked the barometer twice, reefed the mainsail early, and secured every hatch even though the horizon still looked calm.' What can you infer about Maya?", "options": ["She forgot how to steer the boat", "She anticipated an approaching storm from pressure changes", "She wanted to anchor in port permanently", "The barometer was broken"], "correctAnswer": "She anticipated an approaching storm from pressure changes", "explanation": "Checking the barometer and shortening sail before visible clouds shows she read a falling pressure warning." },
+        { "id": "rc-3", "prompt": "In the sentence 'The engineer's frugal bridge design used 30% less steel while exceeding safety loads,' what does 'frugal' mean?", "options": ["Fragile and risky", "Resource-efficient and economical", "Overly decorative", "Temporary"], "correctAnswer": "Resource-efficient and economical", "explanation": "Using 30% less material while meeting requirements indicates economical efficiency." }
+      ]
+    },
+    {
+      "slug": "nature-quiz",
+      "worldSlug": "science-galaxy",
+      "primarySkillSlug": "living-nature",
+      "title": "Nature Quiz",
+      "ageGroup": "EXPLORER_4_6",
+      "templateId": "QUIZ_ADVENTURE",
+      "templateVersion": 1,
+      "versionNumber": 1,
+      "difficulty": "EASY",
+      "durationMinutes": 5,
+      "rewardTokens": 10,
+      "minimumAccuracy": 66.0,
+      "instructions": "Explore animals, plants, and the four seasons!",
+      "questions": [
+        { "id": "nz-1", "prompt": "What do plants need from the sky to make food and grow?", "options": ["Sunlight and rain", "Toys", "Shoes"], "correctAnswer": "Sunlight and rain", "explanation": "Plants use sunlight and water to grow!" },
+        { "id": "nz-2", "prompt": "Which animal builds a web to catch insects?", "options": ["Spider", "Rabbit", "Dolphin"], "correctAnswer": "Spider", "explanation": "Spiders spin silk webs." },
+        { "id": "nz-3", "prompt": "In which season do many tree leaves turn orange and fall?", "options": ["Autumn (Fall)", "Summer", "Spring"], "correctAnswer": "Autumn (Fall)", "explanation": "Leaves change colors and fall in Autumn." }
+      ]
+    },
+    {
+      "slug": "planet-discovery",
+      "worldSlug": "science-galaxy",
+      "primarySkillSlug": "solar-system",
+      "title": "Planet Discovery",
+      "ageGroup": "ADVENTURER_7_9",
+      "templateId": "QUIZ_ADVENTURE",
+      "templateVersion": 1,
+      "versionNumber": 1,
+      "difficulty": "MEDIUM",
+      "durationMinutes": 8,
+      "rewardTokens": 10,
+      "minimumAccuracy": 66.0,
+      "instructions": "Navigate the space probe across our Solar System.",
+      "questions": [
+        { "id": "pd-1", "prompt": "Which planet is known as the Red Planet due to iron oxide on its surface?", "options": ["Venus", "Mars", "Jupiter", "Saturn"], "correctAnswer": "Mars", "explanation": "Iron oxide (rust) gives Mars its reddish color." },
+        { "id": "pd-2", "prompt": "Which is the largest planet in our Solar System?", "options": ["Earth", "Saturn", "Jupiter", "Neptune"], "correctAnswer": "Jupiter", "explanation": "Jupiter is a gas giant more massive than all other planets combined." },
+        { "id": "pd-3", "prompt": "Which planet is famous for its bright icy ring system?", "options": ["Mercury", "Mars", "Saturn", "Venus"], "correctAnswer": "Saturn", "explanation": "Saturn has the most extensive visible ring system of ice and rock." }
+      ]
+    },
+    {
+      "slug": "human-body-challenge",
+      "worldSlug": "science-galaxy",
+      "primarySkillSlug": "human-biology",
+      "title": "Human Body Challenge",
+      "ageGroup": "CHAMPION_10_13",
+      "templateId": "VISUAL_BUILDER",
+      "templateVersion": 1,
+      "versionNumber": 1,
+      "difficulty": "HARD",
+      "durationMinutes": 10,
+      "rewardTokens": 15,
+      "minimumAccuracy": 66.0,
+      "instructions": "Connect each physiological function to the correct organ or system tile.",
+      "questions": [
+        { "id": "hb-1", "prompt": "Which structure in the lungs exchanges oxygen and carbon dioxide with capillaries?", "options": ["Alveoli", "Nephrons", "Villi", "Ventricles"], "correctAnswer": "Alveoli", "explanation": "Alveoli are tiny air sacs in the lungs where gas exchange occurs." },
+        { "id": "hb-2", "prompt": "Which organ filters metabolic waste from blood to produce urine?", "options": ["Liver", "Kidneys", "Pancreas", "Spleen"], "correctAnswer": "Kidneys", "explanation": "Millions of nephrons inside the kidneys filter waste and balance fluids." },
+        { "id": "hb-3", "prompt": "Which part of the brain coordinates balance and fine motor movement?", "options": ["Cerebellum", "Medulla", "Retina", "Trachea"], "correctAnswer": "Cerebellum", "explanation": "The cerebellum regulates posture, balance, and coordinated movement." }
+      ]
+    },
+    {
+      "slug": "memory-match",
+      "worldSlug": "logic-universe",
+      "primarySkillSlug": "visual-memory",
+      "title": "Memory Match",
+      "ageGroup": "EXPLORER_4_6",
+      "templateId": "LOGIC_PUZZLE",
+      "templateVersion": 1,
+      "versionNumber": 1,
+      "difficulty": "EASY",
+      "durationMinutes": 5,
+      "rewardTokens": 10,
+      "minimumAccuracy": 66.0,
+      "instructions": "Spot the matching shape and pattern pair!",
+      "questions": [
+        { "id": "mm-1", "prompt": "Pattern Tray: [Circle] [Star] [Circle] [ ? ] — which tile matches next?", "options": ["Star", "Square", "Triangle"], "correctAnswer": "Star", "explanation": "Circle and Star take turns: Circle, Star, Circle, Star!" },
+        { "id": "mm-2", "prompt": "Which shape has 3 corners and 3 sides?", "options": ["Triangle", "Circle", "Square"], "correctAnswer": "Triangle", "explanation": "A triangle always has 3 sides and 3 corners." },
+        { "id": "mm-3", "prompt": "Memory Pair: Red Rocket, Blue Boat, Red Rocket — what comes next?", "options": ["Blue Boat", "Green Car", "Yellow Sun"], "correctAnswer": "Blue Boat", "explanation": "Red Rocket alternates with Blue Boat." }
+      ]
+    },
+    {
+      "slug": "pattern-master",
+      "worldSlug": "logic-universe",
+      "primarySkillSlug": "sequence-recognition",
+      "title": "Pattern Master",
+      "ageGroup": "ADVENTURER_7_9",
+      "templateId": "LOGIC_PUZZLE",
+      "templateVersion": 1,
+      "versionNumber": 1,
+      "difficulty": "MEDIUM",
+      "durationMinutes": 8,
+      "rewardTokens": 10,
+      "minimumAccuracy": 66.0,
+      "instructions": "Crack the pattern rule and place the missing sequence block.",
+      "questions": [
+        { "id": "pm-1", "prompt": "Sequence: 3, 7, 11, 15, [ ? ]", "options": ["17", "18", "19", "21"], "correctAnswer": "19", "explanation": "The rule adds +4 at every step: 15 + 4 = 19." },
+        { "id": "pm-2", "prompt": "Sequence: A1, B2, C3, D4, [ ? ]", "options": ["D5", "E5", "F5", "E4"], "correctAnswer": "E5", "explanation": "Letters advance by 1 (A->E) and numbers increase by 1 (1->5)." },
+        { "id": "pm-3", "prompt": "Sequence: 80, 40, 20, 10, [ ? ]", "options": ["0", "2", "5", "8"], "correctAnswer": "5", "explanation": "Each term is divided by 2: 10 ÷ 2 = 5." }
+      ]
+    },
+    {
+      "slug": "code-breaker",
+      "worldSlug": "logic-universe",
+      "primarySkillSlug": "pattern-algorithms",
+      "title": "Code Breaker",
+      "ageGroup": "CHAMPION_10_13",
+      "templateId": "LOGIC_PUZZLE",
+      "templateVersion": 1,
+      "versionNumber": 1,
+      "difficulty": "HARD",
+      "durationMinutes": 10,
+      "rewardTokens": 15,
+      "minimumAccuracy": 66.0,
+      "instructions": "Trace the algorithm or cipher rule to deduce the output.",
+      "questions": [
+        { "id": "cb-1", "prompt": "Sequence: 2, 6, 14, 30, [ ? ]", "options": ["46", "60", "62", "64"], "correctAnswer": "62", "explanation": "Each step computes (x * 2) + 2: 30 * 2 + 2 = 62." },
+        { "id": "cb-2", "prompt": "Algorithm: x = 4; repeat 3 times { x = x + 3 }; if (x > 12) { x = x - 2 }. Final x = ?", "options": ["10", "11", "13", "15"], "correctAnswer": "11", "explanation": "4 + 3 + 3 + 3 = 13; since 13 > 12, 13 - 2 = 11." },
+        { "id": "cb-3", "prompt": "Caesar Cipher (+2 shift: A->C, B->D): Decode 'ECXG'", "options": ["CARE", "CAVE", "DATE", "GATE"], "correctAnswer": "CAVE", "explanation": "Shifting each letter backward by 2 positions: E->C, C->A, X->V, G->E spells CAVE." }
+      ]
+    },
+    {
+      "slug": "addition-challenge",
+      "worldSlug": "math-kingdom",
+      "primarySkillSlug": "counting-foundations",
+      "title": "Addition Challenge",
+      "ageGroup": "EXPLORER_4_6",
+      "templateId": "QUIZ_ADVENTURE",
+      "templateVersion": 1,
+      "versionNumber": 1,
+      "difficulty": "EASY",
+      "durationMinutes": 5,
+      "rewardTokens": 10,
+      "minimumAccuracy": 66.0,
+      "instructions": "Add the treasure gems together!",
+      "questions": [
+        { "id": "ac-1", "prompt": "4 + 5 = ?", "options": ["8", "9", "10"], "correctAnswer": "9", "explanation": "4 gems plus 5 gems equals 9 gems." },
+        { "id": "ac-2", "prompt": "6 + 2 = ?", "options": ["7", "8", "9"], "correctAnswer": "8", "explanation": "6 plus 2 equals 8." },
+        { "id": "ac-3", "prompt": "5 + 5 = ?", "options": ["9", "10", "11"], "correctAnswer": "10", "explanation": "Two hands of 5 make 10!" }
+      ]
+    },
+    {
+      "slug": "word-builder",
+      "worldSlug": "word-explorer",
+      "primarySkillSlug": "spelling-patterns",
+      "title": "Word Builder",
+      "ageGroup": "ADVENTURER_7_9",
+      "templateId": "VISUAL_BUILDER",
+      "templateVersion": 1,
+      "versionNumber": 1,
+      "difficulty": "MEDIUM",
+      "durationMinutes": 7,
+      "rewardTokens": 10,
+      "minimumAccuracy": 66.0,
+      "instructions": "Pick the missing syllable or blend tile to build the word!",
+      "questions": [
+        { "id": "wb-1", "prompt": "Complete the word: [ ___ ] + 'AIN' = a weather drop", "options": ["R", "S", "T", "B"], "correctAnswer": "R", "explanation": "R + AIN = RAIN." },
+        { "id": "wb-2", "prompt": "Complete the word: 'PLAN' + [ ___ ] = orbits a star", "options": ["ET", "AT", "IT", "OT"], "correctAnswer": "ET", "explanation": "PLAN + ET = PLANET." },
+        { "id": "wb-3", "prompt": "Complete the word: [ ___ ] + 'IGHT' = opposite of dark", "options": ["L", "M", "W", "P"], "correctAnswer": "L", "explanation": "L + IGHT = LIGHT." }
+      ]
+    },
+    {
+      "slug": "science-explorer",
+      "worldSlug": "science-galaxy",
+      "primarySkillSlug": "living-nature",
+      "title": "Science Explorer",
+      "ageGroup": "EXPLORER_4_6",
+      "templateId": "QUIZ_ADVENTURE",
+      "templateVersion": 1,
+      "versionNumber": 1,
+      "difficulty": "EASY",
+      "durationMinutes": 5,
+      "rewardTokens": 10,
+      "minimumAccuracy": 66.0,
+      "instructions": "Answer curious questions about the world around us!",
+      "questions": [
+        { "id": "se-1", "prompt": "What does ice turn into when it warms up?", "options": ["Water", "Sand", "Wood"], "correctAnswer": "Water", "explanation": "Warming melts solid ice into liquid water." },
+        { "id": "se-2", "prompt": "Which sense organ helps us hear music?", "options": ["Ears", "Nose", "Toes"], "correctAnswer": "Ears", "explanation": "Our ears detect sound waves." },
+        { "id": "se-3", "prompt": "What gives Earth light and warmth during the day?", "options": ["The Sun", "A Lamp", "Clouds"], "correctAnswer": "The Sun", "explanation": "The Sun warms and lights our planet." }
+      ]
+    },
+    {
+      "slug": "brain-teasers",
+      "worldSlug": "logic-universe",
+      "primarySkillSlug": "pattern-algorithms",
+      "title": "Brain Teasers",
+      "ageGroup": "CHAMPION_10_13",
+      "templateId": "LOGIC_PUZZLE",
+      "templateVersion": 1,
+      "versionNumber": 1,
+      "difficulty": "HARD",
+      "durationMinutes": 10,
+      "rewardTokens": 15,
+      "minimumAccuracy": 66.0,
+      "instructions": "Think critically and solve each logic riddle.",
+      "questions": [
+        { "id": "bt-1", "prompt": "If all Bloops are Razzies and all Razzies are Lazzies, then all Bloops are definitely:", "options": ["Lazzies", "Not Lazzies", "Only Razzies", "Impossible to know"], "correctAnswer": "Lazzies", "explanation": "By transitive logic: Bloops -> Razzies -> Lazzies." },
+        { "id": "bt-2", "prompt": "A clock reads 3:15. What is the angle between the hour and minute hands?", "options": ["0 degrees", "7.5 degrees", "15 degrees", "22.5 degrees"], "correctAnswer": "7.5 degrees", "explanation": "At 3:15 the minute hand is at 90°, and the hour hand has moved a quarter of 30° past 3 (97.5°)." },
+        { "id": "bt-3", "prompt": "Which 3-digit number has tens digit 2x the ones digit, and hundreds digit equal to tens + ones (ones = 2)?", "options": ["642", "421", "842", "321"], "correctAnswer": "642", "explanation": "Ones=2, Tens=2*2=4, Hundreds=4+2=6 -> 642." }
+      ]
+    }
+  ],
+  "missions": [
+    { "slug": "daily-explorer-play", "title": "Complete 1 Adventure Game Today", "type": "DAILY", "ageGroup": "EXPLORER_4_6", "targetCount": 1, "rewardTokens": 10 },
+    { "slug": "daily-explorer-double", "title": "Complete 2 Explorer Quests Today", "type": "DAILY", "ageGroup": "EXPLORER_4_6", "targetCount": 2, "rewardTokens": 15 },
+    { "slug": "weekly-explorer-champion", "title": "Pass 5 Explorer Games This Week", "type": "WEEKLY", "ageGroup": "EXPLORER_4_6", "targetCount": 5, "rewardTokens": 40 },
+    { "slug": "daily-adventurer-play", "title": "Pass 1 Adventurer Challenge Today", "type": "DAILY", "ageGroup": "ADVENTURER_7_9", "targetCount": 1, "rewardTokens": 10 },
+    { "slug": "daily-adventurer-trio", "title": "Pass 2 Adventurer Challenges Today", "type": "DAILY", "ageGroup": "ADVENTURER_7_9", "targetCount": 2, "rewardTokens": 15 },
+    { "slug": "weekly-adventurer-champion", "title": "Pass 5 Adventurer Challenges This Week", "type": "WEEKLY", "ageGroup": "ADVENTURER_7_9", "targetCount": 5, "rewardTokens": 40 },
+    { "slug": "daily-champion-play", "title": "Conquer 1 Champion Challenge Today", "type": "DAILY", "ageGroup": "CHAMPION_10_13", "targetCount": 1, "rewardTokens": 10 },
+    { "slug": "daily-champion-duo", "title": "Conquer 2 Champion Challenges Today", "type": "DAILY", "ageGroup": "CHAMPION_10_13", "targetCount": 2, "rewardTokens": 20 },
+    { "slug": "weekly-champion-challenge", "title": "Conquer 5 Champion Challenges This Week", "type": "WEEKLY", "ageGroup": "CHAMPION_10_13", "targetCount": 5, "rewardTokens": 40 }
+  ],
+  "achievements": [
+    { "slug": "first-quest", "title": "First Quest Complete", "description": "Pass your very first educational adventure game.", "category": "MILESTONE", "ruleType": "GAMES_PASSED", "threshold": 1 },
+    { "slug": "accuracy-ace", "title": "Accuracy Ace", "description": "Score 100% accuracy on any educational game.", "category": "MASTERY", "ruleType": "PERFECT_ACCURACY", "threshold": 100 },
+    { "slug": "seasoned-adventurer", "title": "Seasoned Adventurer", "description": "Pass 3 educational games.", "category": "MILESTONE", "ruleType": "GAMES_PASSED", "threshold": 3 },
+    { "slug": "world-traveler", "title": "World Traveler", "description": "Pass games in at least 2 different Adventure Worlds.", "category": "EXPLORATION", "ruleType": "DISTINCT_WORLDS", "threshold": 2 },
+    { "slug": "token-earner-50", "title": "Treasure Collector", "description": "Earn 50 lifetime tokens through learning.", "category": "ECONOMY", "ruleType": "TOKENS_EARNED", "threshold": 50 }
+  ],
+  "courses": [
+    {
+      "slug": "mathematics-fundamentals",
+      "title": "Mathematics Fundamentals",
+      "description": "Master counting, place value, and core arithmetic operations step by step.",
+      "ageGroup": "EXPLORER_4_6",
+      "subjectSlug": "mathematics",
+      "objectives": ["Count reliably to 20", "Add single-digit numbers mentally", "Compare quantities"],
+      "minAssessmentScore": 80.0,
+      "completionBonusTokens": 15,
+      "lessons": [
+        {
+          "sortOrder": 1,
+          "title": "Number Lines & Counting On",
+          "contentType": "INTERACTIVE",
+          "bodyText": "A number line helps us count forward! Start at the bigger number and hop forward to add.",
+          "requiredPracticeAccuracy": 70.0,
+          "rewardTokens": 10,
+          "practiceQuestions": [
+            { "id": "mf-l1-1", "prompt": "Start at 6 and hop 3 forward: where do you land?", "options": ["8", "9", "10"], "correctAnswer": "9", "explanation": "6 -> 7 -> 8 -> 9." },
+            { "id": "mf-l1-2", "prompt": "Which number is two steps before 12?", "options": ["10", "11", "14"], "correctAnswer": "10", "explanation": "12 - 2 = 10." }
+          ]
+        },
+        {
+          "sortOrder": 2,
+          "title": "Making Ten Pairs",
+          "contentType": "INTERACTIVE",
+          "bodyText": "Friendly pairs that add to 10 (like 7+3 and 6+4) make mental math super fast!",
+          "requiredPracticeAccuracy": 70.0,
+          "rewardTokens": 10,
+          "practiceQuestions": [
+            { "id": "mf-l2-1", "prompt": "7 + ___ = 10", "options": ["2", "3", "4"], "correctAnswer": "3", "explanation": "7 and 3 make 10." },
+            { "id": "mf-l2-2", "prompt": "6 + ___ = 10", "options": ["3", "4", "5"], "correctAnswer": "4", "explanation": "6 and 4 make 10." }
+          ]
+        }
+      ],
+      "assessment": {
+        "passingScore": 80.0,
+        "rewardTokens": 20,
+        "questions": [
+          { "id": "mf-a-1", "prompt": "8 + 2 = ?", "options": ["9", "10", "11"], "correctAnswer": "10", "explanation": "8 + 2 is a Making Ten pair." },
+          { "id": "mf-a-2", "prompt": "5 + 4 = ?", "options": ["8", "9", "10"], "correctAnswer": "9", "explanation": "5 + 4 = 9." }
+        ]
+      }
+    },
+    {
+      "slug": "reading-comprehension-course",
+      "title": "Reading Comprehension",
+      "description": "Build vocabulary, context-clue skills, and main-idea reading strategies.",
+      "ageGroup": "ADVENTURER_7_9",
+      "subjectSlug": "language-arts",
+      "objectives": ["Identify main ideas", "Use context clues", "Distinguish fact from opinion"],
+      "minAssessmentScore": 80.0,
+      "completionBonusTokens": 15,
+      "lessons": [
+        {
+          "sortOrder": 1,
+          "title": "Finding the Main Idea",
+          "contentType": "READING",
+          "bodyText": "The main idea is the big message a paragraph teaches, supported by smaller detail sentences.",
+          "requiredPracticeAccuracy": 70.0,
+          "rewardTokens": 10,
+          "practiceQuestions": [
+            { "id": "rc-l1-1", "prompt": "'Honeybees dance to tell hive mates where nectar flowers grow.' What is the main idea?", "options": ["Bees like dancing at night", "Bees communicate food locations through dances", "Flowers only grow near hives"], "correctAnswer": "Bees communicate food locations through dances", "explanation": "The sentence explains how bees share flower locations." }
+          ]
+        }
+      ],
+      "assessment": {
+        "passingScore": 80.0,
+        "rewardTokens": 20,
+        "questions": [
+          { "id": "rc-a-1", "prompt": "'The nocturnal owl hunts silently after sunset.' What does nocturnal mean?", "options": ["Active at night", "Lives underwater", "Sleeps all winter"], "correctAnswer": "Active at night", "explanation": "'After sunset' gives the context clue for nocturnal." }
+        ]
+      }
+    },
+    {
+      "slug": "intro-to-science",
+      "title": "Introduction to Science",
+      "description": "Explore states of matter, living habitats, and how scientists observe nature.",
+      "ageGroup": "EXPLORER_4_6",
+      "subjectSlug": "science",
+      "objectives": ["Observe solids and liquids", "Understand plant needs", "Ask testable questions"],
+      "minAssessmentScore": 80.0,
+      "completionBonusTokens": 15,
+      "lessons": [
+        {
+          "sortOrder": 1,
+          "title": "Solids, Liquids & Gases",
+          "contentType": "INTERACTIVE",
+          "bodyText": "A solid keeps its shape (like a rock), while a liquid flows to fit its cup (like water)!",
+          "requiredPracticeAccuracy": 70.0,
+          "rewardTokens": 10,
+          "practiceQuestions": [
+            { "id": "is-l1-1", "prompt": "Which of these is a liquid?", "options": ["Apple juice", "Wooden block", "Iron spoon"], "correctAnswer": "Apple juice", "explanation": "Juice pours and takes the shape of its glass." }
+          ]
+        }
+      ],
+      "assessment": {
+        "passingScore": 80.0,
+        "rewardTokens": 20,
+        "questions": [
+          { "id": "is-a-1", "prompt": "What keeps its own shape without a container?", "options": ["Solid", "Liquid", "Steam"], "correctAnswer": "Solid", "explanation": "Solids hold a fixed shape." }
+        ]
+      }
+    },
+    {
+      "slug": "logical-thinking",
+      "title": "Logical Thinking",
+      "description": "Practice deductive reasoning, sequences, and structured problem solving.",
+      "ageGroup": "ADVENTURER_7_9",
+      "subjectSlug": "logic-coding",
+      "objectives": ["Spot arithmetic patterns", "Solve truth-table puzzles", "Break big problems into steps"],
+      "minAssessmentScore": 80.0,
+      "completionBonusTokens": 15,
+      "lessons": [
+        {
+          "sortOrder": 1,
+          "title": "Step-by-Step Deduction",
+          "contentType": "INTERACTIVE",
+          "bodyText": "Eliminating impossible choices one clue at a time guarantees the right answer.",
+          "requiredPracticeAccuracy": 70.0,
+          "rewardTokens": 10,
+          "practiceQuestions": [
+            { "id": "lt-l1-1", "prompt": "Clue 1: Number is even. Clue 2: Greater than 6. Clue 3: Less than 10.", "options": ["6", "8", "9", "10"], "correctAnswer": "8", "explanation": "Only 8 is even and strictly between 6 and 10." }
+          ]
+        }
+      ],
+      "assessment": {
+        "passingScore": 80.0,
+        "rewardTokens": 20,
+        "questions": [
+          { "id": "lt-a-1", "prompt": "Pattern: 5, 10, 20, 40, ___", "options": ["60", "80", "100"], "correctAnswer": "80", "explanation": "Each step doubles: 40 x 2 = 80." }
+        ]
+      }
+    },
+    {
+      "slug": "intro-to-coding",
+      "title": "Introduction to Coding",
+      "description": "Learn variables, conditionals, loops, and algorithmic debugging.",
+      "ageGroup": "CHAMPION_10_13",
+      "subjectSlug": "logic-coding",
+      "objectives": ["Trace variables and loops", "Evaluate if/else branches", "Spot off-by-one bugs"],
+      "minAssessmentScore": 80.0,
+      "completionBonusTokens": 15,
+      "lessons": [
+        {
+          "sortOrder": 1,
+          "title": "Variables & Conditionals",
+          "contentType": "INTERACTIVE",
+          "bodyText": "A variable stores a value in memory; an if/else statement chooses a branch based on a boolean condition.",
+          "requiredPracticeAccuracy": 70.0,
+          "rewardTokens": 10,
+          "practiceQuestions": [
+            { "id": "ic-l1-1", "prompt": "score = 12; if (score >= 10) { bonus = 5 } else { bonus = 0 }. What is bonus?", "options": ["0", "5", "10", "12"], "correctAnswer": "5", "explanation": "12 >= 10 is true, so bonus is set to 5." }
+          ]
+        },
+        {
+          "sortOrder": 2,
+          "title": "Loops & Iteration",
+          "contentType": "INTERACTIVE",
+          "bodyText": "Loops repeat instructions cleanly without duplicating code.",
+          "requiredPracticeAccuracy": 70.0,
+          "rewardTokens": 10,
+          "practiceQuestions": [
+            { "id": "ic-l2-1", "prompt": "sum = 0; for i in 1..4 { sum = sum + i }. Final sum?", "options": ["6", "10", "12", "4"], "correctAnswer": "10", "explanation": "1 + 2 + 3 + 4 = 10." }
+          ]
+        }
+      ],
+      "assessment": {
+        "passingScore": 80.0,
+        "rewardTokens": 20,
+        "questions": [
+          { "id": "ic-a-1", "prompt": "x = 2; repeat 3 times { x = x * 2 }. What is x?", "options": ["6", "8", "16", "32"], "correctAnswer": "16", "explanation": "2 -> 4 -> 8 -> 16." }
+        ]
+      }
+    }
+  ]
+}

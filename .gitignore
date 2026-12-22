@@ -1,0 +1,34 @@
+# Local workspace portable toolchain & caches (never commit)
+.toolchain/
+local.properties
+
+# Gradle & Kotlin build artifacts
+.gradle/
+**/build/
+!iosApp/**/build.yml
+kotlin-js-store/
+
+# Android Studio / IntelliJ IDEA
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# macOS / Xcode
+.DS_Store
+iosApp/DerivedData/
+iosApp/*.xcodeproj/xcuserdata/
+iosApp/*.xcodeproj/project.xcworkspace/xcuserdata/
+iosApp/Pods/
+
+# Local runtime DBs, logs & secrets
+*.db
+*.db-wal
+*.db-shm
+.data/
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
