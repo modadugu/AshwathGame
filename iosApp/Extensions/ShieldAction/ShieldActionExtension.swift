@@ -5,7 +5,7 @@ import ManagedSettings
 public final class SkillQuestShieldActionDelegate: ShieldActionDelegate {
     public override func handle(
         action: ShieldAction,
-        for application: Application,
+        for application: ApplicationToken,
         completionHandler: @escaping (ShieldActionResponse) -> Void
     ) {
         completionHandler(.close)
@@ -13,7 +13,7 @@ public final class SkillQuestShieldActionDelegate: ShieldActionDelegate {
 
     public override func handle(
         action: ShieldAction,
-        for webDomain: WebDomain,
+        for webDomain: WebDomainToken,
         completionHandler: @escaping (ShieldActionResponse) -> Void
     ) {
         completionHandler(.close)

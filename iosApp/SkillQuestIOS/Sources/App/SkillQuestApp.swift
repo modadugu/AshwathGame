@@ -53,6 +53,9 @@ public struct SkillQuestIOSRootView: View {
     public init() {}
 
     public var body: some View {
+        #if canImport(SkillQuestShared)
+        SkillQuestLiveRootView()
+        #else
         TabView(selection: $selectedTab) {
             foundationCard(
                 title: "Home",
@@ -89,6 +92,7 @@ public struct SkillQuestIOSRootView: View {
             .tabItem { Label("My Profile", systemImage: "person.crop.circle.fill") }
             .tag(4)
         }
+        #endif
     }
 
     @ViewBuilder

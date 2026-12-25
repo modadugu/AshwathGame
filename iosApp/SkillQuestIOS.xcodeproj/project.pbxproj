@@ -1,0 +1,874 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0A9CE0A92059FD27B2070D9F /* ShieldActionExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 800AE3D99346450294C38261 /* ShieldActionExtension.swift */; };
+		156399D1D88B32AA4757A734 /* IosGameTemplateRenderers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A808A4BDCB2421F98DB3EBC /* IosGameTemplateRenderers.swift */; };
+		1B00774BF1F03B7C93155846 /* DeviceActivityMonitorExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 020602350F31B80BF52AB17E /* DeviceActivityMonitorExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		37ACC5269283B93CF77C5D26 /* IosGameFeelEffects.swift in Sources */ = {isa = PBXBuildFile; fileRef = E90E36385771D7E0078EB1C8 /* IosGameFeelEffects.swift */; };
+		3AC2DA46BEFFB8409C3F5E7C /* DeviceActivityMonitorExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCCF627E1082A93C2E141C8D /* DeviceActivityMonitorExtension.swift */; };
+		4820F9149C5593DD77DA663B /* IosScreenTimeAdapterSkeleton.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5B4895F260039B4FEAEB5A1 /* IosScreenTimeAdapterSkeleton.swift */; };
+		5B31900CE6A25C3D875C5B2F /* IosAuthorityAppShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB65C6737B217F294B1A0704 /* IosAuthorityAppShell.swift */; };
+		7A3E59D13AC8A2C8FF1565F9 /* IosScreenTimeAdapterSkeleton.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5B4895F260039B4FEAEB5A1 /* IosScreenTimeAdapterSkeleton.swift */; };
+		867D1F7D6999C673525B3E67 /* SkillQuestShared.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A517CCFD27138257A4417936 /* SkillQuestShared.xcframework */; };
+		88112DD2C707AE091C9D035B /* IosGameTemplateRenderers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A808A4BDCB2421F98DB3EBC /* IosGameTemplateRenderers.swift */; };
+		945472ECC6B45163D1B6DC96 /* pack.json in Resources */ = {isa = PBXBuildFile; fileRef = F07308D7336872A55FF59EFB /* pack.json */; };
+		95B1F3D04E2FFF1D1CE7FCEB /* SkillQuestApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB8DF5B93376B2F21E5B193B /* SkillQuestApp.swift */; };
+		9B3C3E892FF6D9D0DBB52847 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 43213019ECE65BDD356B6E54 /* Assets.xcassets */; };
+		9EBE4552BAA490DAD7340FF1 /* SkillQuestShared.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 91B617E6A55EBEEBE5C2D3F9 /* SkillQuestShared.xcframework */; };
+		9F8A525E44AE91D4CA777732 /* ShieldConfigurationExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C5BB85D749588E44A6D83480 /* ShieldConfigurationExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A37BF0A6DCDA0B04335E50DB /* IosCourseAndPlayControlViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20ED027809455123DD7965B8 /* IosCourseAndPlayControlViews.swift */; };
+		C0DE4F48B2FED3C6AF898DA7 /* ShieldActionExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D979E7BEF199F3EE1CA5E3AB /* ShieldActionExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C9C374CA055E88BDB38BF781 /* pack.json in Resources */ = {isa = PBXBuildFile; fileRef = F07308D7336872A55FF59EFB /* pack.json */; };
+		CE7733FA2FAA4F932E385DC1 /* IosCourseAndPlayControlViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20ED027809455123DD7965B8 /* IosCourseAndPlayControlViews.swift */; };
+		D8F7B9851C13C66C309F7B46 /* IosAuthorityAppShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB65C6737B217F294B1A0704 /* IosAuthorityAppShell.swift */; };
+		EDF12029739A675E32943FC8 /* ShieldConfigurationExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3FA98951FE9394ED3567F35 /* ShieldConfigurationExtension.swift */; };
+		EED239FABFFCFBE2EC69BF29 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 43213019ECE65BDD356B6E54 /* Assets.xcassets */; };
+		FBE700BB5D911DAD3F831F6A /* SkillQuestApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB8DF5B93376B2F21E5B193B /* SkillQuestApp.swift */; };
+		FF10D5A97B92D58F24A7DB05 /* IosGameFeelEffects.swift in Sources */ = {isa = PBXBuildFile; fileRef = E90E36385771D7E0078EB1C8 /* IosGameFeelEffects.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		1BE552B70C958D79E329365C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3BD3603DF7401EB52D60D9EA /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8D319A3DA8666376B71C086E;
+			remoteInfo = DeviceActivityMonitorExtension;
+		};
+		82834DA8CAE2E163CCEF3779 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3BD3603DF7401EB52D60D9EA /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 810FA62A8F6FB05BDDD1539F;
+			remoteInfo = ShieldActionExtension;
+		};
+		D2498987965A0286541E03B7 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3BD3603DF7401EB52D60D9EA /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E138B42E5A27AC036925DCA7;
+			remoteInfo = ShieldConfigurationExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		7021466C00ED6376E595F368 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				1B00774BF1F03B7C93155846 /* DeviceActivityMonitorExtension.appex in Embed Foundation Extensions */,
+				9F8A525E44AE91D4CA777732 /* ShieldConfigurationExtension.appex in Embed Foundation Extensions */,
+				C0DE4F48B2FED3C6AF898DA7 /* ShieldActionExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		020602350F31B80BF52AB17E /* DeviceActivityMonitorExtension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = DeviceActivityMonitorExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		1AFB162E7737541C87FBBCEB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		20ED027809455123DD7965B8 /* IosCourseAndPlayControlViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosCourseAndPlayControlViews.swift; sourceTree = "<group>"; };
+		2A808A4BDCB2421F98DB3EBC /* IosGameTemplateRenderers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosGameTemplateRenderers.swift; sourceTree = "<group>"; };
+		43213019ECE65BDD356B6E54 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		54F3AA1071E26A7E6161B087 /* SkillQuestIOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SkillQuestIOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		800AE3D99346450294C38261 /* ShieldActionExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShieldActionExtension.swift; sourceTree = "<group>"; };
+		91B617E6A55EBEEBE5C2D3F9 /* SkillQuestShared.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = SkillQuestShared.xcframework; path = ../shared/build/XCFrameworks/release/SkillQuestShared.xcframework; sourceTree = "<group>"; };
+		A22C275349F06734BE494B73 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		A517CCFD27138257A4417936 /* SkillQuestShared.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = SkillQuestShared.xcframework; path = ../shared/build/XCFrameworks/debug/SkillQuestShared.xcframework; sourceTree = "<group>"; };
+		C565F557A06C606CFAEC3829 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		C5BB85D749588E44A6D83480 /* ShieldConfigurationExtension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ShieldConfigurationExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		CB65C6737B217F294B1A0704 /* IosAuthorityAppShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosAuthorityAppShell.swift; sourceTree = "<group>"; };
+		CB8DF5B93376B2F21E5B193B /* SkillQuestApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkillQuestApp.swift; sourceTree = "<group>"; };
+		CD5A2A7D7DB4FEA97BF080E0 /* SkillQuestLite.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SkillQuestLite.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D979E7BEF199F3EE1CA5E3AB /* ShieldActionExtension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ShieldActionExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		DCCF627E1082A93C2E141C8D /* DeviceActivityMonitorExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceActivityMonitorExtension.swift; sourceTree = "<group>"; };
+		E5B4895F260039B4FEAEB5A1 /* IosScreenTimeAdapterSkeleton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosScreenTimeAdapterSkeleton.swift; sourceTree = "<group>"; };
+		E90E36385771D7E0078EB1C8 /* IosGameFeelEffects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosGameFeelEffects.swift; sourceTree = "<group>"; };
+		F07308D7336872A55FF59EFB /* pack.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pack.json; sourceTree = "<group>"; };
+		F3FA98951FE9394ED3567F35 /* ShieldConfigurationExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShieldConfigurationExtension.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		4C1932B8EF319B74A9DA7813 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9EBE4552BAA490DAD7340FF1 /* SkillQuestShared.xcframework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A249F084A8600010F4F1CD75 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				867D1F7D6999C673525B3E67 /* SkillQuestShared.xcframework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0500CEEAC4EF40A871A91D87 /* DeviceActivityMonitor */ = {
+			isa = PBXGroup;
+			children = (
+				DCCF627E1082A93C2E141C8D /* DeviceActivityMonitorExtension.swift */,
+				A22C275349F06734BE494B73 /* Info.plist */,
+			);
+			name = DeviceActivityMonitor;
+			path = Extensions/DeviceActivityMonitor;
+			sourceTree = "<group>";
+		};
+		527D01A0C7B54F7E95B59733 /* starter-v1 */ = {
+			isa = PBXGroup;
+			children = (
+				F07308D7336872A55FF59EFB /* pack.json */,
+			);
+			name = "starter-v1";
+			path = "../content/packs/starter-v1";
+			sourceTree = "<group>";
+		};
+		8E883B9612412F089FEA0798 /* ShieldAction */ = {
+			isa = PBXGroup;
+			children = (
+				1AFB162E7737541C87FBBCEB /* Info.plist */,
+				800AE3D99346450294C38261 /* ShieldActionExtension.swift */,
+			);
+			name = ShieldAction;
+			path = Extensions/ShieldAction;
+			sourceTree = "<group>";
+		};
+		BA4E8193D91BF331FB686AB2 = {
+			isa = PBXGroup;
+			children = (
+				0500CEEAC4EF40A871A91D87 /* DeviceActivityMonitor */,
+				8E883B9612412F089FEA0798 /* ShieldAction */,
+				C02552E561311E71B45A0A3C /* ShieldConfiguration */,
+				FE177490810207C3FC047C2F /* SkillQuestIOS */,
+				E301766CB513A851306FD408 /* Sources */,
+				527D01A0C7B54F7E95B59733 /* starter-v1 */,
+				C626ADE25D7A3769013BCAA2 /* Frameworks */,
+				E26C47880EF2DFEB5A616EA1 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		BEDC87168AB752789BF82D96 /* Games */ = {
+			isa = PBXGroup;
+			children = (
+				E90E36385771D7E0078EB1C8 /* IosGameFeelEffects.swift */,
+				2A808A4BDCB2421F98DB3EBC /* IosGameTemplateRenderers.swift */,
+			);
+			path = Games;
+			sourceTree = "<group>";
+		};
+		C02552E561311E71B45A0A3C /* ShieldConfiguration */ = {
+			isa = PBXGroup;
+			children = (
+				C565F557A06C606CFAEC3829 /* Info.plist */,
+				F3FA98951FE9394ED3567F35 /* ShieldConfigurationExtension.swift */,
+			);
+			name = ShieldConfiguration;
+			path = Extensions/ShieldConfiguration;
+			sourceTree = "<group>";
+		};
+		C626ADE25D7A3769013BCAA2 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				A517CCFD27138257A4417936 /* SkillQuestShared.xcframework */,
+				91B617E6A55EBEEBE5C2D3F9 /* SkillQuestShared.xcframework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		CABC78EC54B6E48374D49C59 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				CB65C6737B217F294B1A0704 /* IosAuthorityAppShell.swift */,
+				20ED027809455123DD7965B8 /* IosCourseAndPlayControlViews.swift */,
+				CB8DF5B93376B2F21E5B193B /* SkillQuestApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		D2E6CD32ED37E18CD529071A /* Enforcement */ = {
+			isa = PBXGroup;
+			children = (
+				E5B4895F260039B4FEAEB5A1 /* IosScreenTimeAdapterSkeleton.swift */,
+			);
+			path = Enforcement;
+			sourceTree = "<group>";
+		};
+		E26C47880EF2DFEB5A616EA1 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				020602350F31B80BF52AB17E /* DeviceActivityMonitorExtension.appex */,
+				D979E7BEF199F3EE1CA5E3AB /* ShieldActionExtension.appex */,
+				C5BB85D749588E44A6D83480 /* ShieldConfigurationExtension.appex */,
+				54F3AA1071E26A7E6161B087 /* SkillQuestIOS.app */,
+				CD5A2A7D7DB4FEA97BF080E0 /* SkillQuestLite.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E301766CB513A851306FD408 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				CABC78EC54B6E48374D49C59 /* App */,
+				D2E6CD32ED37E18CD529071A /* Enforcement */,
+				BEDC87168AB752789BF82D96 /* Games */,
+			);
+			name = Sources;
+			path = SkillQuestIOS/Sources;
+			sourceTree = "<group>";
+		};
+		FE177490810207C3FC047C2F /* SkillQuestIOS */ = {
+			isa = PBXGroup;
+			children = (
+				43213019ECE65BDD356B6E54 /* Assets.xcassets */,
+			);
+			path = SkillQuestIOS;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		810FA62A8F6FB05BDDD1539F /* ShieldActionExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6095AA3720CAA922DE74938D /* Build configuration list for PBXNativeTarget "ShieldActionExtension" */;
+			buildPhases = (
+				8EFA0F1E17843717BBFC00FF /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ShieldActionExtension;
+			packageProductDependencies = (
+			);
+			productName = ShieldActionExtension;
+			productReference = D979E7BEF199F3EE1CA5E3AB /* ShieldActionExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		8D319A3DA8666376B71C086E /* DeviceActivityMonitorExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 91B7DD88C8AF88F3311E2BB2 /* Build configuration list for PBXNativeTarget "DeviceActivityMonitorExtension" */;
+			buildPhases = (
+				985976C3B288AA7D73D32065 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = DeviceActivityMonitorExtension;
+			packageProductDependencies = (
+			);
+			productName = DeviceActivityMonitorExtension;
+			productReference = 020602350F31B80BF52AB17E /* DeviceActivityMonitorExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		C28E441AF123B8BD6BDC6962 /* SkillQuestIOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 03ED03F3CA573EC549AD587E /* Build configuration list for PBXNativeTarget "SkillQuestIOS" */;
+			buildPhases = (
+				46272D0B37BB22757FE3445C /* Sources */,
+				D32ECCA31CFFA3EC3FF77093 /* Resources */,
+				A249F084A8600010F4F1CD75 /* Frameworks */,
+				7021466C00ED6376E595F368 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7482493666CE6BC9B3F925B6 /* PBXTargetDependency */,
+				2636B1A4F96CABC8BF22080E /* PBXTargetDependency */,
+				1A51C1A3A61DB53BF7426C66 /* PBXTargetDependency */,
+			);
+			name = SkillQuestIOS;
+			packageProductDependencies = (
+			);
+			productName = SkillQuestIOS;
+			productReference = 54F3AA1071E26A7E6161B087 /* SkillQuestIOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+		C290CCF8982C4631A80BE928 /* SkillQuestLite */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CD568D43AB3DBB4A83DF3A48 /* Build configuration list for PBXNativeTarget "SkillQuestLite" */;
+			buildPhases = (
+				68EA44358DCC992F078890E8 /* Sources */,
+				1FD5B82BA35D44AE6C86743C /* Resources */,
+				4C1932B8EF319B74A9DA7813 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SkillQuestLite;
+			packageProductDependencies = (
+			);
+			productName = SkillQuestLite;
+			productReference = CD5A2A7D7DB4FEA97BF080E0 /* SkillQuestLite.app */;
+			productType = "com.apple.product-type.application";
+		};
+		E138B42E5A27AC036925DCA7 /* ShieldConfigurationExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 15395DF02022E83C31CC432C /* Build configuration list for PBXNativeTarget "ShieldConfigurationExtension" */;
+			buildPhases = (
+				80F2997A7CA03E9F6405F226 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ShieldConfigurationExtension;
+			packageProductDependencies = (
+			);
+			productName = ShieldConfigurationExtension;
+			productReference = C5BB85D749588E44A6D83480 /* ShieldConfigurationExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		3BD3603DF7401EB52D60D9EA /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					C28E441AF123B8BD6BDC6962 = {
+						ProvisioningStyle = Automatic;
+					};
+					C290CCF8982C4631A80BE928 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 85D4D4A7F8B416073D0658D0 /* Build configuration list for PBXProject "SkillQuestIOS" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = BA4E8193D91BF331FB686AB2;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = E26C47880EF2DFEB5A616EA1 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C28E441AF123B8BD6BDC6962 /* SkillQuestIOS */,
+				C290CCF8982C4631A80BE928 /* SkillQuestLite */,
+				8D319A3DA8666376B71C086E /* DeviceActivityMonitorExtension */,
+				E138B42E5A27AC036925DCA7 /* ShieldConfigurationExtension */,
+				810FA62A8F6FB05BDDD1539F /* ShieldActionExtension */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		1FD5B82BA35D44AE6C86743C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EED239FABFFCFBE2EC69BF29 /* Assets.xcassets in Resources */,
+				C9C374CA055E88BDB38BF781 /* pack.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D32ECCA31CFFA3EC3FF77093 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9B3C3E892FF6D9D0DBB52847 /* Assets.xcassets in Resources */,
+				945472ECC6B45163D1B6DC96 /* pack.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		46272D0B37BB22757FE3445C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D8F7B9851C13C66C309F7B46 /* IosAuthorityAppShell.swift in Sources */,
+				CE7733FA2FAA4F932E385DC1 /* IosCourseAndPlayControlViews.swift in Sources */,
+				FF10D5A97B92D58F24A7DB05 /* IosGameFeelEffects.swift in Sources */,
+				88112DD2C707AE091C9D035B /* IosGameTemplateRenderers.swift in Sources */,
+				7A3E59D13AC8A2C8FF1565F9 /* IosScreenTimeAdapterSkeleton.swift in Sources */,
+				95B1F3D04E2FFF1D1CE7FCEB /* SkillQuestApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		68EA44358DCC992F078890E8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5B31900CE6A25C3D875C5B2F /* IosAuthorityAppShell.swift in Sources */,
+				A37BF0A6DCDA0B04335E50DB /* IosCourseAndPlayControlViews.swift in Sources */,
+				37ACC5269283B93CF77C5D26 /* IosGameFeelEffects.swift in Sources */,
+				156399D1D88B32AA4757A734 /* IosGameTemplateRenderers.swift in Sources */,
+				4820F9149C5593DD77DA663B /* IosScreenTimeAdapterSkeleton.swift in Sources */,
+				FBE700BB5D911DAD3F831F6A /* SkillQuestApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		80F2997A7CA03E9F6405F226 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EDF12029739A675E32943FC8 /* ShieldConfigurationExtension.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8EFA0F1E17843717BBFC00FF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0A9CE0A92059FD27B2070D9F /* ShieldActionExtension.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		985976C3B288AA7D73D32065 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3AC2DA46BEFFB8409C3F5E7C /* DeviceActivityMonitorExtension.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		1A51C1A3A61DB53BF7426C66 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 810FA62A8F6FB05BDDD1539F /* ShieldActionExtension */;
+			targetProxy = 82834DA8CAE2E163CCEF3779 /* PBXContainerItemProxy */;
+		};
+		2636B1A4F96CABC8BF22080E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E138B42E5A27AC036925DCA7 /* ShieldConfigurationExtension */;
+			targetProxy = D2498987965A0286541E03B7 /* PBXContainerItemProxy */;
+		};
+		7482493666CE6BC9B3F925B6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8D319A3DA8666376B71C086E /* DeviceActivityMonitorExtension */;
+			targetProxy = 1BE552B70C958D79E329365C /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		06BF74527EC248822E6E04E4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = SkillQuestIOS/SkillQuestIOS.entitlements;
+				INFOPLIST_FILE = Extensions/ShieldConfiguration/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.skillquest.playcontrol.ShieldConfiguration;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		07FF2CFB2C861A918A5F74CC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = SkillQuestIOS/SkillQuestIOS.entitlements;
+				INFOPLIST_FILE = Extensions/DeviceActivityMonitor/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.skillquest.playcontrol.DeviceActivityMonitor;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		275CB8C34FA7E10325BC8975 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = SkillQuestIOS/SkillQuestIOS.entitlements;
+				INFOPLIST_FILE = Extensions/ShieldAction/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.skillquest.playcontrol.ShieldAction;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		2E265B1B15AF132DAA3A4F0D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = SkillQuestIOS/SkillQuestIOS.entitlements;
+				INFOPLIST_FILE = Extensions/DeviceActivityMonitor/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.skillquest.playcontrol.DeviceActivityMonitor;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		4AFB5B0FB25C3CC6E3679488 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"../shared/build/XCFrameworks/release\"",
+				);
+				INFOPLIST_KEY_CFBundleDisplayName = SkillQuest;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lsqlite3",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.skillquest.learning;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SKILLQUEST_LITE";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		79A12127307556282341DA60 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = SkillQuestIOS/SkillQuestIOS.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"../shared/build/XCFrameworks/debug\"",
+				);
+				INFOPLIST_KEY_CFBundleDisplayName = SkillQuest;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lsqlite3",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.skillquest.playcontrol;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C2A8F375337D191FF2B413D2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = SkillQuestIOS/SkillQuestIOS.entitlements;
+				INFOPLIST_FILE = Extensions/ShieldAction/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.skillquest.playcontrol.ShieldAction;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C4161DCBF07447360484027A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.9;
+			};
+			name = Debug;
+		};
+		C4B8265827CABE443CD2BA16 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = SkillQuestIOS/SkillQuestIOS.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"../shared/build/XCFrameworks/debug\"",
+				);
+				INFOPLIST_KEY_CFBundleDisplayName = SkillQuest;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lsqlite3",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.skillquest.playcontrol;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D3C5368A6F7364CF116EFBC4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.9;
+			};
+			name = Release;
+		};
+		E043B4F2BFA33F8DFCBE8CF6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"../shared/build/XCFrameworks/release\"",
+				);
+				INFOPLIST_KEY_CFBundleDisplayName = SkillQuest;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lsqlite3",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.skillquest.learning;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SKILLQUEST_LITE";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		F9E97B99512E509EF7180B52 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = SkillQuestIOS/SkillQuestIOS.entitlements;
+				INFOPLIST_FILE = Extensions/ShieldConfiguration/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.skillquest.playcontrol.ShieldConfiguration;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		03ED03F3CA573EC549AD587E /* Build configuration list for PBXNativeTarget "SkillQuestIOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				79A12127307556282341DA60 /* Debug */,
+				C4B8265827CABE443CD2BA16 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		15395DF02022E83C31CC432C /* Build configuration list for PBXNativeTarget "ShieldConfigurationExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F9E97B99512E509EF7180B52 /* Debug */,
+				06BF74527EC248822E6E04E4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		6095AA3720CAA922DE74938D /* Build configuration list for PBXNativeTarget "ShieldActionExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C2A8F375337D191FF2B413D2 /* Debug */,
+				275CB8C34FA7E10325BC8975 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		85D4D4A7F8B416073D0658D0 /* Build configuration list for PBXProject "SkillQuestIOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C4161DCBF07447360484027A /* Debug */,
+				D3C5368A6F7364CF116EFBC4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		91B7DD88C8AF88F3311E2BB2 /* Build configuration list for PBXNativeTarget "DeviceActivityMonitorExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2E265B1B15AF132DAA3A4F0D /* Debug */,
+				07FF2CFB2C861A918A5F74CC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CD568D43AB3DBB4A83DF3A48 /* Build configuration list for PBXNativeTarget "SkillQuestLite" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4AFB5B0FB25C3CC6E3679488 /* Debug */,
+				E043B4F2BFA33F8DFCBE8CF6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 3BD3603DF7401EB52D60D9EA /* Project object */;
+}
