@@ -47,6 +47,7 @@ import com.skillquest.core.domain.AuditLogEntry
 import com.skillquest.core.domain.ChildProgressOverview
 import com.skillquest.core.domain.ChildSummary
 import com.skillquest.core.domain.ContentPackSummaryView
+import com.skillquest.core.domain.Difficulty
 import com.skillquest.core.domain.DomainResult
 import com.skillquest.core.domain.EmergencyLockScope
 import com.skillquest.core.domain.EnforcementHealth
@@ -86,14 +87,16 @@ fun ParentModeDashboardScreen(
     var installedPacks by remember { mutableStateOf<List<ContentPackSummaryView>>(emptyList()) }
     var auditEntries by remember { mutableStateOf<List<AuditLogEntry>>(emptyList()) }
     var childProgressMap by remember { mutableStateOf<Map<String, ChildProgressOverview>>(emptyMap()) }
+    var childDifficultiesMap by remember { mutableStateOf<Map<String, Set<Difficulty>>>(emptyMap()) }
 
     var childName by remember { mutableStateOf("") }
     var birthYear by remember { mutableStateOf("2018") }
     var gradeLevel by remember { mutableStateOf("2") }
     var selectedAgeGroup by remember { mutableStateOf(AgeGroup.ADVENTURER_7_9) }
+    var newChildDifficulties by remember { mutableStateOf(setOf(Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD)) }
 
     var newRewardTitle by remember { mutableStateOf("") }
-    var newRewardCost by remember { mutableStateOf("25") }
+    var newRewardCost by remember { mutableStateOf("100") }
 
     fun refreshAll() {
         scope.launch {
@@ -113,13 +116,16 @@ fun ParentModeDashboardScreen(
                 is DomainResult.Failure -> feedback = logs.error.message
             }
             val map = mutableMapOf<String, ChildProgressOverview>()
+            val diffMap = mutableMapOf<String, Set<Difficulty>>()
             authority.family.listChildren(parentContext.familyId).forEach { c ->
                 when (val p = authority.skills.getChildProgressOverview(parentContext.familyId, c.id)) {
                     is DomainResult.Success -> map[c.id] = p.value
                     is DomainResult.Failure -> Unit
                 }
+                diffMap[c.id] = authority.family.getChildAllowedDifficulties(parentContext.familyId, c.id).toSet()
             }
             childProgressMap = map
+            childDifficultiesMap = diffMap
         }
     }
 
@@ -303,6 +309,23 @@ fun ParentModeDashboardScreen(
                                     )
                                 }
                             }
+                            Text("Challenge Levels Presented to Child", fontSize = 13.sp, color = Color(tokens.textSecondaryHex))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD).forEach { diff ->
+                                    val isOn = diff in newChildDifficulties
+                                    FilterChip(
+                                        selected = isOn,
+                                        onClick = {
+                                            newChildDifficulties = if (isOn) {
+                                                if (newChildDifficulties.size > 1) newChildDifficulties - diff else newChildDifficulties
+                                            } else {
+                                                newChildDifficulties + diff
+                                            }
+                                        },
+                                        label = { Text(diff.name) }
+                                    )
+                                }
+                            }
                             Button(
                                 onClick = {
                                     val yr = birthYear.toIntOrNull() ?: 2018
@@ -315,8 +338,13 @@ fun ParentModeDashboardScreen(
                                     )) {
                                         is DomainResult.Success -> {
                                             authority.rewards.seedDefaultRewardsCatalogForChild(parentContext, res.value.id)
+                                            authority.family.setChildAllowedDifficulties(
+                                                parentContext = parentContext,
+                                                childId = res.value.id,
+                                                difficulties = newChildDifficulties.toList()
+                                            )
                                             childName = ""
-                                            feedback = "Created ${res.value.displayName} with lock-by-default policy & rewards catalog."
+                                            feedback = "Created ${res.value.displayName} with selected challenge levels & rewards catalog."
                                             onChildrenChanged()
                                             refreshAll()
                                         }
@@ -349,6 +377,31 @@ fun ParentModeDashboardScreen(
                                     fontSize = 13.sp,
                                     color = Color(tokens.accentHex)
                                 )
+                                val currentDiffs = childDifficultiesMap[child.id] ?: setOf(Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD)
+                                Text("Challenge Levels Shown:", fontSize = 12.sp, color = Color(tokens.textSecondaryHex))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD).forEach { diff ->
+                                        val isOn = diff in currentDiffs
+                                        FilterChip(
+                                            selected = isOn,
+                                            onClick = {
+                                                val updatedSet = if (isOn) currentDiffs - diff else currentDiffs + diff
+                                                if (updatedSet.isEmpty()) {
+                                                    feedback = "At least one challenge level must remain enabled."
+                                                } else {
+                                                    when (val r = authority.family.setChildAllowedDifficulties(parentContext, child.id, updatedSet.toList())) {
+                                                        is DomainResult.Success -> {
+                                                            feedback = "Updated ${child.displayName}'s challenge levels: ${r.value.joinToString { it.name }}"
+                                                            refreshAll()
+                                                        }
+                                                        is DomainResult.Failure -> feedback = r.error.message
+                                                    }
+                                                }
+                                            },
+                                            label = { Text(diff.name) }
+                                        )
+                                    }
+                                }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(
                                         onClick = {
@@ -357,12 +410,12 @@ fun ParentModeDashboardScreen(
                                                     parentContext = parentContext,
                                                     childId = child.id,
                                                     direction = TransactionDirection.CREDIT,
-                                                    amount = 15L,
+                                                    amount = 5L,
                                                     note = "Parent homework/bonus award",
                                                     operationId = uuidGen.newUuid()
                                                 )) {
                                                     is DomainResult.Success -> {
-                                                        feedback = "Credited +15 tokens to ${child.displayName} (Available: ${tx.value.availableAfter})"
+                                                        feedback = "Credited +5 tokens to ${child.displayName} (Available: ${tx.value.availableAfter})"
                                                         refreshAll()
                                                     }
                                                     is DomainResult.Failure -> feedback = tx.error.message
@@ -370,7 +423,7 @@ fun ParentModeDashboardScreen(
                                             }
                                         }
                                     ) {
-                                        Text("+15 Homework Tokens")
+                                        Text("+5 Homework Tokens")
                                     }
                                 }
                             }

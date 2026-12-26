@@ -4,7 +4,9 @@ import SwiftUI
 /// and `SkillQuestDesignTokens.kt` (Phase 0B Foundation).
 public enum AgeThemeSegment: String, CaseIterable, Identifiable {
     case explorer4To6 = "EXPLORER_4_6"
+    case builder6To7 = "BUILDER_6_7"
     case adventurer7To9 = "ADVENTURER_7_9"
+    case pioneer10To11 = "PIONEER_10_11"
     case champion10To13 = "CHAMPION_10_13"
     case parentControl = "PARENT_CONTROL"
 
@@ -12,9 +14,11 @@ public enum AgeThemeSegment: String, CaseIterable, Identifiable {
 
     public var label: String {
         switch self {
-        case .explorer4To6: return "Explorer (Ages 4-6)"
-        case .adventurer7To9: return "Adventurer (Ages 7-9)"
-        case .champion10To13: return "Champion (Ages 10-13)"
+        case .explorer4To6: return "Explorer (Ages 4-5)"
+        case .builder6To7: return "Builder (Ages 6-7)"
+        case .adventurer7To9: return "Adventurer (Ages 8-9)"
+        case .pioneer10To11: return "Pioneer (Ages 10-11)"
+        case .champion10To13: return "Champion (Ages 12-13)"
         case .parentControl: return "Parent Control Center"
         }
     }
@@ -22,7 +26,9 @@ public enum AgeThemeSegment: String, CaseIterable, Identifiable {
     public var minTouchTargetPt: CGFloat {
         switch self {
         case .explorer4To6: return 64
+        case .builder6To7: return 58
         case .adventurer7To9: return 52
+        case .pioneer10To11: return 48
         case .champion10To13, .parentControl: return 44
         }
     }
@@ -30,7 +36,9 @@ public enum AgeThemeSegment: String, CaseIterable, Identifiable {
     public var cornerRadiusPt: CGFloat {
         switch self {
         case .explorer4To6: return 24
+        case .builder6To7: return 20
         case .adventurer7To9: return 18
+        case .pioneer10To11: return 15
         case .champion10To13: return 12
         case .parentControl: return 10
         }

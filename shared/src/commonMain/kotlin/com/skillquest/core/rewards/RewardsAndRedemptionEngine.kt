@@ -115,8 +115,8 @@ class RewardsAndRedemptionEngine(
             return DomainResult.Success(Unit)
         }
 
-        createCustomFamilyReward(parentContext, "Choose Family Movie Night", 20L, childId)
-        createCustomFamilyReward(parentContext, "Pick Weekend Board Game", 15L, childId)
+        createCustomFamilyReward(parentContext, "Choose Family Movie Night", 150L, childId)
+        createCustomFamilyReward(parentContext, "Pick Weekend Board Game", 100L, childId)
 
         val defaultApps = listOf(
             Triple("minecraft", "Minecraft", "com.mojang.minecraftpe"),
@@ -153,8 +153,8 @@ class RewardsAndRedemptionEngine(
                     createdAt = nowStr,
                     updatedAt = nowStr
                 )
-                // PRD §7.4 default pricing: 15m=20, 30m=35, 60m=65
-                listOf(15L to 20L, 30L to 35L, 60L to 65L).forEach { (mins, cost) ->
+                // Rebalanced default pricing (100 tokens per 10 mins): 10m=100, 30m=275, 60m=500
+                listOf(10L to 100L, 30L to 275L, 60L to 500L).forEach { (mins, cost) ->
                     db.skillQuestQueries.insertRewardPriceTier(
                         id = ids.newUuid(),
                         familyId = parentContext.familyId,

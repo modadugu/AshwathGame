@@ -92,19 +92,20 @@ class Phase1LearningMvpTest {
         val adventurerGames = authority.games.listGamesForChild(adventurerCtx)
         val championGames = authority.games.listGamesForChild(championCtx)
 
-        // 6 Explorer + 5 Adventurer + 5 Champion = 16 total distinct functional games across all 4 templates!
-        assertEquals(6, explorerGames.size)
-        assertEquals(5, adventurerGames.size)
-        assertEquals(5, championGames.size)
+        // 24 Explorer + 24 Adventurer + 24 Champion = 72 total level-specific games (2 per level x 3 levels x 4 worlds x 3 age groups)!
+        assertEquals(24, explorerGames.size)
+        assertEquals(24, adventurerGames.size)
+        assertEquals(24, championGames.size)
 
-        val all16 = explorerGames + adventurerGames + championGames
-        assertEquals(16, all16.map { it.slug }.toSet().size)
+        val all72 = explorerGames + adventurerGames + championGames
+        assertEquals(72, all72.map { it.slug }.toSet().size)
+        assertTrue(all72.all { it.questionBankSize in 12..15 })
         assertEquals(
             setOf(TemplateId.QUIZ_ADVENTURE, TemplateId.VISUAL_BUILDER, TemplateId.SPELLING_READING, TemplateId.LOGIC_PUZZLE),
-            all16.map { it.templateId }.toSet()
+            all72.map { it.templateId }.toSet()
         )
 
-        // Allowed subjects filter: restrict a child strictly to Mathematics -> sees only Math Kingdom games
+        // Allowed subjects filter: restrict a child strictly to Mathematics -> sees all 6 Math Kingdom games (2 per level)
         val mathSubjId = worlds.first { it.slug == "math-kingdom" }.subjectId
         val mathOnlyChild = authority.family.createChild(
             parentContext = parentCtx,
@@ -116,8 +117,8 @@ class Phase1LearningMvpTest {
         ).getOrThrow()
         val mathCtx = authority.family.selectChildProfile(family.id, mathOnlyChild.id).getOrThrow()
         val filtered = authority.games.listGamesForChild(mathCtx)
-        assertEquals(1, filtered.size)
-        assertEquals("multiplication-challenge", filtered.first().slug)
+        assertEquals(6, filtered.size)
+        assertTrue(filtered.all { it.worldSlug == "math-kingdom" })
     }
 
     @Test
@@ -129,14 +130,15 @@ class Phase1LearningMvpTest {
         val child = authority.family.createChild(parentCtx, "Leo", 2018, AgeGroup.ADVENTURER_7_9, "2").getOrThrow()
         val childCtx = authority.family.selectChildProfile(family.id, child.id).getOrThrow()
 
-        val multGame = authority.games.listGamesForChild(childCtx, worldSlug = "math-kingdom").single()
+        val multGame = authority.games.listGamesForChild(childCtx, worldSlug = "math-kingdom")
+            .single { it.slug == "multiplication-challenge" }
         val session = authority.games.startGame(childCtx, multGame.gameId).getOrThrow()
-        assertEquals(3, session.questions.size)
+        assertEquals(4, session.questions.size)
 
-        // Submit all 3 correct answers (42, 72, 56)
-        val answers = listOf("42", "72", "56")
-        answers.forEachIndexed { index, ans ->
-            val fb = authority.games.submitAnswer(childCtx, session.sessionId, index, ans).getOrThrow()
+        // Submit all 4 authoritative correct answers
+        session.questions.forEach { q ->
+            val ans = authority.db.skillQuestQueries.selectQuestionById(q.questionId).executeAsOne().answer_json
+            val fb = authority.games.submitAnswer(childCtx, session.sessionId, q.position, ans).getOrThrow()
             assertTrue(fb.isCorrect)
             assertTrue(fb.explanation.isNotBlank())
         }
@@ -152,11 +154,11 @@ class Phase1LearningMvpTest {
         val completed = results.first().getOrThrow()
         assertTrue(completed.passed)
         assertEquals(100.0, completed.accuracyPct)
-        assertEquals(10L, completed.tokensAwarded)
-        assertEquals(10L, completed.newAvailableTokens)
+        assertEquals(5L, completed.tokensAwarded)
+        assertEquals(5L, completed.newAvailableTokens)
 
         val wallet = authority.tokens.getWallet(family.id, child.id).getOrThrow()
-        assertEquals(10L, wallet.availableBalance)
+        assertEquals(5L, wallet.availableBalance)
         assertEquals(1, authority.tokens.listTransactions(family.id, child.id).getOrThrow().size)
         assertTrue(authority.tokens.verifyLedgerReconciliation(family.id, child.id).getOrThrow().isBalanced)
 
@@ -184,9 +186,10 @@ class Phase1LearningMvpTest {
         // Play and pass Code Breaker 10 times (+350 XP -> Game Level rises from 1 to 4!)
         repeat(10) {
             val sess = authority.games.startGame(childCtx, codeBreaker.gameId).getOrThrow()
-            authority.games.submitAnswer(childCtx, sess.sessionId, 0, "62").getOrThrow()
-            authority.games.submitAnswer(childCtx, sess.sessionId, 1, "11").getOrThrow()
-            authority.games.submitAnswer(childCtx, sess.sessionId, 2, "CAVE").getOrThrow()
+            sess.questions.forEach { q ->
+                val ans = authority.db.skillQuestQueries.selectQuestionById(q.questionId).executeAsOne().answer_json
+                authority.games.submitAnswer(childCtx, sess.sessionId, q.position, ans).getOrThrow()
+            }
             clock.monoMs += 20_000L
             authority.games.completeGame(childCtx, sess.sessionId).getOrThrow()
         }
@@ -209,12 +212,15 @@ class Phase1LearningMvpTest {
         val child = authority.family.createChild(parentCtx, "Leo", 2018, AgeGroup.ADVENTURER_7_9, "2").getOrThrow()
         val childCtx = authority.family.selectChildProfile(family.id, child.id).getOrThrow()
 
-        val planetGame = authority.games.listGamesForChild(childCtx, worldSlug = "science-galaxy").single()
+        val planetGame = authority.games.listGamesForChild(childCtx, worldSlug = "science-galaxy")
+            .single { it.slug == "planet-discovery" }
         val sess = authority.games.startGame(childCtx, planetGame.gameId).getOrThrow()
-        // Score 1/3 (33.3% < 70%) -> weak skill!
-        authority.games.submitAnswer(childCtx, sess.sessionId, 0, "Mars").getOrThrow()      // correct
-        authority.games.submitAnswer(childCtx, sess.sessionId, 1, "Earth").getOrThrow()     // wrong
-        authority.games.submitAnswer(childCtx, sess.sessionId, 2, "Mercury").getOrThrow()   // wrong
+        // Score 1/4 (25% < 70%) -> weak skill!
+        sess.questions.forEachIndexed { idx, q ->
+            val correct = authority.db.skillQuestQueries.selectQuestionById(q.questionId).executeAsOne().answer_json
+            val choice = if (idx == 0) correct else q.options.first { it != correct }
+            authority.games.submitAnswer(childCtx, sess.sessionId, q.position, choice).getOrThrow()
+        }
         val completed = authority.games.completeGame(childCtx, sess.sessionId).getOrThrow()
 
         assertFalse(completed.passed)
@@ -224,7 +230,8 @@ class Phase1LearningMvpTest {
         val allGames = authority.games.listGamesForChild(childCtx)
         val recs = authority.skills.getAdaptiveRecommendations(family.id, child.id, allGames).getOrThrow()
         assertTrue(recs.isNotEmpty())
-        assertEquals("planet-discovery", recs.first().game.slug)
+        assertEquals("science-galaxy", recs.first().game.worldSlug)
+        assertEquals(planetGame.primarySkillId, recs.first().game.primarySkillId)
         assertEquals(1, recs.first().priorityRank)
         assertTrue(recs.first().reason.contains("Revision recommended"))
     }
@@ -240,10 +247,11 @@ class Phase1LearningMvpTest {
         val numQuest = authority.games.listGamesForChild(childCtx, worldSlug = "math-kingdom")
             .first { it.slug == "number-quest" }
         val sess = authority.games.startGame(childCtx, numQuest.gameId).getOrThrow()
-        authority.games.submitAnswer(childCtx, sess.sessionId, 0, "8").getOrThrow()
-        authority.games.submitAnswer(childCtx, sess.sessionId, 1, "5").getOrThrow()
-        authority.games.submitAnswer(childCtx, sess.sessionId, 2, "9").getOrThrow()
-        authority.games.completeGame(childCtx, sess.sessionId).getOrThrow() // +10 game tokens
+        sess.questions.forEach { q ->
+            val ans = authority.db.skillQuestQueries.selectQuestionById(q.questionId).executeAsOne().answer_json
+            authority.games.submitAnswer(childCtx, sess.sessionId, q.position, ans).getOrThrow()
+        }
+        authority.games.completeGame(childCtx, sess.sessionId).getOrThrow() // +3 game tokens
 
         val missions = authority.missions.listDailyMissions(childCtx)
         val singleQuestMission = missions.first { it.slug == "daily-explorer-play" }
@@ -255,7 +263,7 @@ class Phase1LearningMvpTest {
         assertEquals(claim1.id, claim2.id)
 
         val wallet = authority.tokens.getWallet(family.id, child.id).getOrThrow()
-        assertEquals(20L, wallet.availableBalance) // 10 game + 10 mission
+        assertEquals(8L, wallet.availableBalance) // 3 game + 5 mission
     }
 
     @Test
@@ -266,14 +274,14 @@ class Phase1LearningMvpTest {
         val child = authority.family.createChild(parentCtx, "Leo", 2018, AgeGroup.ADVENTURER_7_9, "2").getOrThrow()
         authority.rewards.seedDefaultRewardsCatalogForChild(parentCtx, child.id).getOrThrow()
 
-        // Credit 40 tokens to child
+        // Credit 200 tokens to child
         authority.tokens.adjustTokensByParent(
             parentContext = parentCtx,
             childId = child.id,
             direction = com.skillquest.core.domain.TransactionDirection.CREDIT,
-            amount = 40L,
+            amount = 200L,
             note = "Initial balance for reward workflow test",
-            operationId = "op-seed-40"
+            operationId = "op-seed-200"
         ).getOrThrow()
 
         val childCtx = authority.family.selectChildProfile(family.id, child.id).getOrThrow()
@@ -281,7 +289,7 @@ class Phase1LearningMvpTest {
 
         val appTimeItems = catalog.filter { it.rewardType == "APP_TIME" }
         val customItems = catalog.filter { it.rewardType == "CUSTOM_FAMILY_REWARD" }
-        assertEquals(9, appTimeItems.size) // Minecraft, Roblox, YouTube x 3 tiers (15m, 30m, 60m)
+        assertEquals(9, appTimeItems.size) // Minecraft, Roblox, YouTube x 3 tiers (10m, 30m, 60m)
         assertTrue(appTimeItems.all { it.availability == RewardAvailability.NOT_CONNECTED })
         assertTrue(customItems.all { it.availability == RewardAvailability.AVAILABLE })
 
@@ -296,8 +304,8 @@ class Phase1LearningMvpTest {
         assertIs<DomainResult.Failure>(blockedAppAttempt)
         assertIs<DomainError.EnforcementNotConnected>(blockedAppAttempt.error)
 
-        // 1. Request 15-token Custom Family Reward -> available=25, pending=15
-        val boardGameReward = customItems.first { it.tokenCost == 15L }
+        // 1. Request 100-token Custom Family Reward -> available=100, pending=100
+        val boardGameReward = customItems.first { it.tokenCost == 100L }
         val req1 = authority.rewards.requestRewardRedemption(
             childContext = childCtx,
             rewardId = boardGameReward.rewardId,
@@ -305,15 +313,15 @@ class Phase1LearningMvpTest {
             operationId = "op-custom-1"
         ).getOrThrow()
         assertEquals("PENDING_APPROVAL", req1.status)
-        assertEquals(25L, authority.tokens.getWallet(family.id, child.id).getOrThrow().availableBalance)
-        assertEquals(15L, authority.tokens.getWallet(family.id, child.id).getOrThrow().pendingBalance)
+        assertEquals(100L, authority.tokens.getWallet(family.id, child.id).getOrThrow().availableBalance)
+        assertEquals(100L, authority.tokens.getWallet(family.id, child.id).getOrThrow().pendingBalance)
 
-        // 2. Child cancels -> refunded: available=40, pending=0
+        // 2. Child cancels -> refunded: available=200, pending=0
         authority.rewards.cancelPendingRedemptionByChild(childCtx, req1.requestId, "op-cancel-1").getOrThrow()
-        assertEquals(40L, authority.tokens.getWallet(family.id, child.id).getOrThrow().availableBalance)
+        assertEquals(200L, authority.tokens.getWallet(family.id, child.id).getOrThrow().availableBalance)
         assertEquals(0L, authority.tokens.getWallet(family.id, child.id).getOrThrow().pendingBalance)
 
-        // 3. Request again -> Parent Rejects -> refunded: available=40, pending=0
+        // 3. Request again -> Parent Rejects -> refunded: available=200, pending=0
         val req2 = authority.rewards.requestRewardRedemption(
             childContext = childCtx,
             rewardId = boardGameReward.rewardId,
@@ -321,10 +329,10 @@ class Phase1LearningMvpTest {
             operationId = "op-custom-2"
         ).getOrThrow()
         authority.rewards.rejectRedemptionByParent(parentCtx, req2.requestId, "Raincheck for tomorrow", "op-reject-2").getOrThrow()
-        assertEquals(40L, authority.tokens.getWallet(family.id, child.id).getOrThrow().availableBalance)
+        assertEquals(200L, authority.tokens.getWallet(family.id, child.id).getOrThrow().availableBalance)
         assertEquals(0L, authority.tokens.getWallet(family.id, child.id).getOrThrow().pendingBalance)
 
-        // 4. Request third time -> Parent Approves & Fulfills -> redeemed: available=25, pending=0, totalRedeemed=15
+        // 4. Request third time -> Parent Approves & Fulfills -> redeemed: available=100, pending=0, totalRedeemed=100
         val req3 = authority.rewards.requestRewardRedemption(
             childContext = childCtx,
             rewardId = boardGameReward.rewardId,
@@ -335,9 +343,9 @@ class Phase1LearningMvpTest {
         assertEquals("FULFILLED", approved.status)
 
         val finalWallet = authority.tokens.getWallet(family.id, child.id).getOrThrow()
-        assertEquals(25L, finalWallet.availableBalance)
+        assertEquals(100L, finalWallet.availableBalance)
         assertEquals(0L, finalWallet.pendingBalance)
-        assertEquals(15L, finalWallet.totalRedeemed)
+        assertEquals(100L, finalWallet.totalRedeemed)
         assertTrue(authority.tokens.verifyLedgerReconciliation(family.id, child.id).getOrThrow().isBalanced)
     }
 
@@ -352,7 +360,8 @@ class Phase1LearningMvpTest {
         val ctxA = authority.family.selectChildProfile(family.id, childA.id).getOrThrow()
         val ctxB = authority.family.selectChildProfile(family.id, childB.id).getOrThrow()
 
-        val game = authority.games.listGamesForChild(ctxA, worldSlug = "math-kingdom").single()
+        val game = authority.games.listGamesForChild(ctxA, worldSlug = "math-kingdom")
+            .single { it.slug == "multiplication-challenge" }
         val sessionA = authority.games.startGame(ctxA, game.gameId).getOrThrow()
 
         val answerAttemptByB = authority.games.submitAnswer(ctxB, sessionA.sessionId, 0, "42")
@@ -362,6 +371,102 @@ class Phase1LearningMvpTest {
         val completeAttemptByB = authority.games.completeGame(ctxB, sessionA.sessionId)
         assertIs<DomainResult.Failure>(completeAttemptByB)
         assertIs<DomainError.Forbidden>(completeAttemptByB.error)
+    }
+
+    @Test
+    fun rotatingQuestionPool_servesFreshUnseenQuestionsOnReplay() = runTest {
+        val authority = setupInstalledAuthority()
+        val family = authority.family.setupFamily("Rotation Family", "UTC", "Sam", "112233").getOrThrow()
+        val parentCtx = authority.family.verifyParentPin("112233").getOrThrow()
+        val child = authority.family.createChild(parentCtx, "Ashwath", 2018, AgeGroup.ADVENTURER_7_9, "4").getOrThrow()
+        val childCtx = authority.family.selectChildProfile(family.id, child.id).getOrThrow()
+
+        val blitz = authority.games.listGamesForChild(childCtx, worldSlug = "math-kingdom")
+            .single { it.slug == "dragon-vault-math-blitz" }
+        val run1 = authority.games.startGame(childCtx, blitz.gameId).getOrThrow()
+        val run2 = authority.games.startGame(childCtx, blitz.gameId).getOrThrow()
+
+        assertEquals(4, run1.questions.size)
+        assertEquals(4, run2.questions.size)
+        val ids1 = run1.questions.map { it.questionId }.toSet()
+        val ids2 = run2.questions.map { it.questionId }.toSet()
+        assertEquals(0, (ids1 intersect ids2).size, "Replay must prioritize unseen questions from the 8-question bank!")
+    }
+
+    @Test
+    fun parentDifficultyFilter_restrictsVisibleAndPlayableChallengesForChild() = runTest {
+        val authority = setupInstalledAuthority()
+        val family = authority.family.setupFamily("Difficulty Family", "UTC", "Sam", "112233").getOrThrow()
+        val parentCtx = authority.family.verifyParentPin("112233").getOrThrow()
+        val child = authority.family.createChild(parentCtx, "Ashwath", 2018, AgeGroup.ADVENTURER_7_9, "4").getOrThrow()
+        val childCtx = authority.family.selectChildProfile(family.id, child.id).getOrThrow()
+
+        // Default: all 3 levels enabled (24 games across 4 worlds: 2 per level x 3 levels x 4 worlds)
+        val allGames = authority.games.listGamesForChild(childCtx)
+        assertEquals(24, allGames.size)
+        val easyGame = allGames.first { it.difficulty == com.skillquest.core.domain.Difficulty.EASY }
+
+        // Parent restricts child strictly to HARD challenges
+        val updated = authority.family.setChildAllowedDifficulties(
+            parentContext = parentCtx,
+            childId = child.id,
+            difficulties = listOf(com.skillquest.core.domain.Difficulty.HARD)
+        ).getOrThrow()
+        assertEquals(listOf(com.skillquest.core.domain.Difficulty.HARD), updated)
+
+        val hardOnlyGames = authority.games.listGamesForChild(childCtx)
+        assertEquals(8, hardOnlyGames.size)
+        assertTrue(hardOnlyGames.all { it.difficulty == com.skillquest.core.domain.Difficulty.HARD })
+
+        // Attempting to start an EASY game directly is blocked by core
+        val blocked = authority.games.startGame(childCtx, easyGame.gameId)
+        assertIs<DomainResult.Failure>(blocked)
+        assertIs<DomainError.Forbidden>(blocked.error)
+
+        // Parent enables MEDIUM + HARD -> 16 games visible
+        authority.family.setChildAllowedDifficulties(
+            parentContext = parentCtx,
+            childId = child.id,
+            difficulties = listOf(com.skillquest.core.domain.Difficulty.MEDIUM, com.skillquest.core.domain.Difficulty.HARD)
+        ).getOrThrow()
+        val medAndHard = authority.games.listGamesForChild(childCtx)
+        assertEquals(16, medAndHard.size)
+        assertTrue(medAndHard.none { it.difficulty == com.skillquest.core.domain.Difficulty.EASY })
+    }
+
+    @Test
+    fun challengeHint_revealAnswer_andRetryFlowWorksAuthoritatively() = runTest {
+        val authority = setupInstalledAuthority()
+        val family = authority.family.setupFamily("Hint Family", "UTC", "Sam", "112233").getOrThrow()
+        val parentCtx = authority.family.verifyParentPin("112233").getOrThrow()
+        val child = authority.family.createChild(parentCtx, "Ashwath", 2018, AgeGroup.ADVENTURER_7_9, "4").getOrThrow()
+        val childCtx = authority.family.selectChildProfile(family.id, child.id).getOrThrow()
+
+        val mult = authority.games.listGamesForChild(childCtx, worldSlug = "math-kingdom")
+            .single { it.slug == "multiplication-challenge" }
+        val session = authority.games.startGame(childCtx, mult.gameId).getOrThrow()
+        val firstQ = session.questions.first()
+        val correctAns = authority.db.skillQuestQueries.selectQuestionById(firstQ.questionId).executeAsOne().answer_json
+        val wrongAns = firstQ.options.first { it != correctAns }
+
+        // 1. Child submits wrong answer first
+        val wrongFb = authority.games.submitAnswer(childCtx, session.sessionId, 0, wrongAns).getOrThrow()
+        assertFalse(wrongFb.isCorrect)
+
+        // 2. Child requests a hint -> eliminates a wrong option and masks correctAns
+        val hint = authority.games.requestHint(childCtx, session.sessionId, 0, listOf(wrongAns)).getOrThrow()
+        assertNotNull(hint.eliminatedOption)
+        assertTrue(hint.eliminatedOption != correctAns)
+        assertFalse(hint.hintText.contains(correctAns))
+
+        // 3. Child explicitly taps Reveal Answer -> gets authoritative correct answer + explanation
+        val revealed = authority.games.revealAnswer(childCtx, session.sessionId, 0).getOrThrow()
+        assertEquals(correctAns, revealed.correctAnswer)
+        assertTrue(revealed.explanation.isNotBlank())
+
+        // 4. Child retries the question with the right answer -> recorded as correct with hintsUsed
+        val retryFb = authority.games.submitAnswer(childCtx, session.sessionId, 0, correctAns, hintsUsed = 1).getOrThrow()
+        assertTrue(retryFb.isCorrect)
     }
 
     private fun findRepoFile(relativePath: String): File? {

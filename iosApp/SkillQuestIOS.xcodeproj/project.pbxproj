@@ -9,18 +9,27 @@
 /* Begin PBXBuildFile section */
 		0A9CE0A92059FD27B2070D9F /* ShieldActionExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 800AE3D99346450294C38261 /* ShieldActionExtension.swift */; };
 		156399D1D88B32AA4757A734 /* IosGameTemplateRenderers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A808A4BDCB2421F98DB3EBC /* IosGameTemplateRenderers.swift */; };
+		1A6618075199DB9AE63FE3C0 /* IosInteractiveMiniGamesPart1.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FBC4E468C2847916F91950B /* IosInteractiveMiniGamesPart1.swift */; };
 		1B00774BF1F03B7C93155846 /* DeviceActivityMonitorExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 020602350F31B80BF52AB17E /* DeviceActivityMonitorExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		37ACC5269283B93CF77C5D26 /* IosGameFeelEffects.swift in Sources */ = {isa = PBXBuildFile; fileRef = E90E36385771D7E0078EB1C8 /* IosGameFeelEffects.swift */; };
 		3AC2DA46BEFFB8409C3F5E7C /* DeviceActivityMonitorExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCCF627E1082A93C2E141C8D /* DeviceActivityMonitorExtension.swift */; };
+		4575A80A5DA5C3542A89AA16 /* IosInteractiveMiniGamesPart1.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FBC4E468C2847916F91950B /* IosInteractiveMiniGamesPart1.swift */; };
 		4820F9149C5593DD77DA663B /* IosScreenTimeAdapterSkeleton.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5B4895F260039B4FEAEB5A1 /* IosScreenTimeAdapterSkeleton.swift */; };
 		5B31900CE6A25C3D875C5B2F /* IosAuthorityAppShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB65C6737B217F294B1A0704 /* IosAuthorityAppShell.swift */; };
+		6545902AEDAA98E4C28C662E /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BAA5E6A1FDC18C466243AD92 /* PrivacyInfo.xcprivacy */; };
+		6DD411C458B3807A59C40A2A /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 8D46A841D3689B5D05316BF2 /* PrivacyInfo.xcprivacy */; };
+		728A2884A50924DA80885AC9 /* IosInteractiveMiniGamesPart2.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5BB7EDA936F1AB21F3BDE7 /* IosInteractiveMiniGamesPart2.swift */; };
+		7357ACF03D47539A2F99350F /* IosInteractiveMiniGamesPart2.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5BB7EDA936F1AB21F3BDE7 /* IosInteractiveMiniGamesPart2.swift */; };
+		794D088F840D628EFBBE3818 /* IosInteractiveMiniGamesCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41E1B1E00515208862F33455 /* IosInteractiveMiniGamesCatalog.swift */; };
 		7A3E59D13AC8A2C8FF1565F9 /* IosScreenTimeAdapterSkeleton.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5B4895F260039B4FEAEB5A1 /* IosScreenTimeAdapterSkeleton.swift */; };
+		842784204B65BCD1DA202A54 /* SkillQuestShared.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A517CCFD27138257A4417936 /* SkillQuestShared.xcframework */; };
 		867D1F7D6999C673525B3E67 /* SkillQuestShared.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A517CCFD27138257A4417936 /* SkillQuestShared.xcframework */; };
 		88112DD2C707AE091C9D035B /* IosGameTemplateRenderers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A808A4BDCB2421F98DB3EBC /* IosGameTemplateRenderers.swift */; };
+		939351C3DDCA303DE3E3724E /* IosInteractiveMiniGamesCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41E1B1E00515208862F33455 /* IosInteractiveMiniGamesCatalog.swift */; };
 		945472ECC6B45163D1B6DC96 /* pack.json in Resources */ = {isa = PBXBuildFile; fileRef = F07308D7336872A55FF59EFB /* pack.json */; };
 		95B1F3D04E2FFF1D1CE7FCEB /* SkillQuestApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB8DF5B93376B2F21E5B193B /* SkillQuestApp.swift */; };
 		9B3C3E892FF6D9D0DBB52847 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 43213019ECE65BDD356B6E54 /* Assets.xcassets */; };
-		9EBE4552BAA490DAD7340FF1 /* SkillQuestShared.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 91B617E6A55EBEEBE5C2D3F9 /* SkillQuestShared.xcframework */; };
+		9F1666D91506E88488B172D0 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 8D46A841D3689B5D05316BF2 /* PrivacyInfo.xcprivacy */; };
 		9F8A525E44AE91D4CA777732 /* ShieldConfigurationExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C5BB85D749588E44A6D83480 /* ShieldConfigurationExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A37BF0A6DCDA0B04335E50DB /* IosCourseAndPlayControlViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20ED027809455123DD7965B8 /* IosCourseAndPlayControlViews.swift */; };
 		C0DE4F48B2FED3C6AF898DA7 /* ShieldActionExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D979E7BEF199F3EE1CA5E3AB /* ShieldActionExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -78,12 +87,16 @@
 		1AFB162E7737541C87FBBCEB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		20ED027809455123DD7965B8 /* IosCourseAndPlayControlViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosCourseAndPlayControlViews.swift; sourceTree = "<group>"; };
 		2A808A4BDCB2421F98DB3EBC /* IosGameTemplateRenderers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosGameTemplateRenderers.swift; sourceTree = "<group>"; };
+		41E1B1E00515208862F33455 /* IosInteractiveMiniGamesCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosInteractiveMiniGamesCatalog.swift; sourceTree = "<group>"; };
 		43213019ECE65BDD356B6E54 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		4D5BB7EDA936F1AB21F3BDE7 /* IosInteractiveMiniGamesPart2.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosInteractiveMiniGamesPart2.swift; sourceTree = "<group>"; };
 		54F3AA1071E26A7E6161B087 /* SkillQuestIOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SkillQuestIOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		800AE3D99346450294C38261 /* ShieldActionExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShieldActionExtension.swift; sourceTree = "<group>"; };
-		91B617E6A55EBEEBE5C2D3F9 /* SkillQuestShared.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = SkillQuestShared.xcframework; path = ../shared/build/XCFrameworks/release/SkillQuestShared.xcframework; sourceTree = "<group>"; };
+		8D46A841D3689B5D05316BF2 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		9FBC4E468C2847916F91950B /* IosInteractiveMiniGamesPart1.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosInteractiveMiniGamesPart1.swift; sourceTree = "<group>"; };
 		A22C275349F06734BE494B73 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		A517CCFD27138257A4417936 /* SkillQuestShared.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = SkillQuestShared.xcframework; path = ../shared/build/XCFrameworks/debug/SkillQuestShared.xcframework; sourceTree = "<group>"; };
+		A517CCFD27138257A4417936 /* SkillQuestShared.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = SkillQuestShared.xcframework; path = ../shared/build/XCFrameworks/release/SkillQuestShared.xcframework; sourceTree = "<group>"; };
+		BAA5E6A1FDC18C466243AD92 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C565F557A06C606CFAEC3829 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		C5BB85D749588E44A6D83480 /* ShieldConfigurationExtension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ShieldConfigurationExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		CB65C6737B217F294B1A0704 /* IosAuthorityAppShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosAuthorityAppShell.swift; sourceTree = "<group>"; };
@@ -102,7 +115,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				9EBE4552BAA490DAD7340FF1 /* SkillQuestShared.xcframework in Frameworks */,
+				842784204B65BCD1DA202A54 /* SkillQuestShared.xcframework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -122,6 +135,7 @@
 			children = (
 				DCCF627E1082A93C2E141C8D /* DeviceActivityMonitorExtension.swift */,
 				A22C275349F06734BE494B73 /* Info.plist */,
+				BAA5E6A1FDC18C466243AD92 /* PrivacyInfo.xcprivacy */,
 			);
 			name = DeviceActivityMonitor;
 			path = Extensions/DeviceActivityMonitor;
@@ -165,6 +179,9 @@
 			children = (
 				E90E36385771D7E0078EB1C8 /* IosGameFeelEffects.swift */,
 				2A808A4BDCB2421F98DB3EBC /* IosGameTemplateRenderers.swift */,
+				41E1B1E00515208862F33455 /* IosInteractiveMiniGamesCatalog.swift */,
+				9FBC4E468C2847916F91950B /* IosInteractiveMiniGamesPart1.swift */,
+				4D5BB7EDA936F1AB21F3BDE7 /* IosInteractiveMiniGamesPart2.swift */,
 			);
 			path = Games;
 			sourceTree = "<group>";
@@ -183,7 +200,6 @@
 			isa = PBXGroup;
 			children = (
 				A517CCFD27138257A4417936 /* SkillQuestShared.xcframework */,
-				91B617E6A55EBEEBE5C2D3F9 /* SkillQuestShared.xcframework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -233,6 +249,7 @@
 			isa = PBXGroup;
 			children = (
 				43213019ECE65BDD356B6E54 /* Assets.xcassets */,
+				8D46A841D3689B5D05316BF2 /* PrivacyInfo.xcprivacy */,
 			);
 			path = SkillQuestIOS;
 			sourceTree = "<group>";
@@ -262,6 +279,7 @@
 			buildConfigurationList = 91B7DD88C8AF88F3311E2BB2 /* Build configuration list for PBXNativeTarget "DeviceActivityMonitorExtension" */;
 			buildPhases = (
 				985976C3B288AA7D73D32065 /* Sources */,
+				D03E78A2A6E466EB9F14478C /* Resources */,
 			);
 			buildRules = (
 			);
@@ -342,10 +360,24 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					810FA62A8F6FB05BDDD1539F = {
+						DevelopmentTeam = 6PCH8XG5TY;
+						ProvisioningStyle = Automatic;
+					};
+					8D319A3DA8666376B71C086E = {
+						DevelopmentTeam = 6PCH8XG5TY;
+						ProvisioningStyle = Automatic;
+					};
 					C28E441AF123B8BD6BDC6962 = {
+						DevelopmentTeam = 6PCH8XG5TY;
 						ProvisioningStyle = Automatic;
 					};
 					C290CCF8982C4631A80BE928 = {
+						DevelopmentTeam = 6PCH8XG5TY;
+						ProvisioningStyle = Automatic;
+					};
+					E138B42E5A27AC036925DCA7 = {
+						DevelopmentTeam = 6PCH8XG5TY;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -379,7 +411,16 @@
 			buildActionMask = 2147483647;
 			files = (
 				EED239FABFFCFBE2EC69BF29 /* Assets.xcassets in Resources */,
+				9F1666D91506E88488B172D0 /* PrivacyInfo.xcprivacy in Resources */,
 				C9C374CA055E88BDB38BF781 /* pack.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D03E78A2A6E466EB9F14478C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6545902AEDAA98E4C28C662E /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -388,6 +429,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				9B3C3E892FF6D9D0DBB52847 /* Assets.xcassets in Resources */,
+				6DD411C458B3807A59C40A2A /* PrivacyInfo.xcprivacy in Resources */,
 				945472ECC6B45163D1B6DC96 /* pack.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -403,6 +445,9 @@
 				CE7733FA2FAA4F932E385DC1 /* IosCourseAndPlayControlViews.swift in Sources */,
 				FF10D5A97B92D58F24A7DB05 /* IosGameFeelEffects.swift in Sources */,
 				88112DD2C707AE091C9D035B /* IosGameTemplateRenderers.swift in Sources */,
+				939351C3DDCA303DE3E3724E /* IosInteractiveMiniGamesCatalog.swift in Sources */,
+				4575A80A5DA5C3542A89AA16 /* IosInteractiveMiniGamesPart1.swift in Sources */,
+				7357ACF03D47539A2F99350F /* IosInteractiveMiniGamesPart2.swift in Sources */,
 				7A3E59D13AC8A2C8FF1565F9 /* IosScreenTimeAdapterSkeleton.swift in Sources */,
 				95B1F3D04E2FFF1D1CE7FCEB /* SkillQuestApp.swift in Sources */,
 			);
@@ -416,6 +461,9 @@
 				A37BF0A6DCDA0B04335E50DB /* IosCourseAndPlayControlViews.swift in Sources */,
 				37ACC5269283B93CF77C5D26 /* IosGameFeelEffects.swift in Sources */,
 				156399D1D88B32AA4757A734 /* IosGameTemplateRenderers.swift in Sources */,
+				794D088F840D628EFBBE3818 /* IosInteractiveMiniGamesCatalog.swift in Sources */,
+				1A6618075199DB9AE63FE3C0 /* IosInteractiveMiniGamesPart1.swift in Sources */,
+				728A2884A50924DA80885AC9 /* IosInteractiveMiniGamesPart2.swift in Sources */,
 				4820F9149C5593DD77DA663B /* IosScreenTimeAdapterSkeleton.swift in Sources */,
 				FBE700BB5D911DAD3F831F6A /* SkillQuestApp.swift in Sources */,
 			);
@@ -476,7 +524,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.skillquest.playcontrol.ShieldConfiguration;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clockthefinder.app.ShieldConfiguration;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -492,7 +540,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.skillquest.playcontrol.DeviceActivityMonitor;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clockthefinder.app.DeviceActivityMonitor;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -508,7 +556,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.skillquest.playcontrol.ShieldAction;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clockthefinder.app.ShieldAction;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -524,7 +572,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.skillquest.playcontrol.DeviceActivityMonitor;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clockthefinder.app.DeviceActivityMonitor;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -540,8 +588,9 @@
 					"$(inherited)",
 					"\"../shared/build/XCFrameworks/release\"",
 				);
-				INFOPLIST_KEY_CFBundleDisplayName = SkillQuest;
+				INFOPLIST_KEY_CFBundleDisplayName = "Clocky the Finder";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -554,7 +603,7 @@
 					"$(inherited)",
 					"-lsqlite3",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.skillquest.learning;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clockthefinder.app.learning;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SKILLQUEST_LITE";
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -570,10 +619,11 @@
 				CODE_SIGN_STYLE = Automatic;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
-					"\"../shared/build/XCFrameworks/debug\"",
+					"\"../shared/build/XCFrameworks/release\"",
 				);
-				INFOPLIST_KEY_CFBundleDisplayName = SkillQuest;
+				INFOPLIST_KEY_CFBundleDisplayName = "Clocky the Finder";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -586,7 +636,7 @@
 					"$(inherited)",
 					"-lsqlite3",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.skillquest.playcontrol;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clockthefinder.app;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -602,7 +652,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.skillquest.playcontrol.ShieldAction;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clockthefinder.app.ShieldAction;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -641,9 +691,11 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 6PCH8XG5TY;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
@@ -662,7 +714,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -683,10 +735,11 @@
 				CODE_SIGN_STYLE = Automatic;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
-					"\"../shared/build/XCFrameworks/debug\"",
+					"\"../shared/build/XCFrameworks/release\"",
 				);
-				INFOPLIST_KEY_CFBundleDisplayName = SkillQuest;
+				INFOPLIST_KEY_CFBundleDisplayName = "Clocky the Finder";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -699,7 +752,7 @@
 					"$(inherited)",
 					"-lsqlite3",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.skillquest.playcontrol;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clockthefinder.app;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -738,9 +791,11 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 6PCH8XG5TY;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
@@ -753,7 +808,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -774,8 +829,9 @@
 					"$(inherited)",
 					"\"../shared/build/XCFrameworks/release\"",
 				);
-				INFOPLIST_KEY_CFBundleDisplayName = SkillQuest;
+				INFOPLIST_KEY_CFBundleDisplayName = "Clocky the Finder";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -788,7 +844,7 @@
 					"$(inherited)",
 					"-lsqlite3",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.skillquest.learning;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clockthefinder.app.learning;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SKILLQUEST_LITE";
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -805,7 +861,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.skillquest.playcontrol.ShieldConfiguration;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clockthefinder.app.ShieldConfiguration;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};

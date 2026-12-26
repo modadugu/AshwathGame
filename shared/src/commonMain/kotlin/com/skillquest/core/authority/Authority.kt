@@ -18,6 +18,7 @@ import com.skillquest.core.ports.DisabledMvpRemoteHttpClient
 import com.skillquest.core.ports.HardwareSecretPort
 import com.skillquest.core.ports.IdGeneratorPort
 import com.skillquest.core.ports.RemoteHttpClientPort
+import com.skillquest.core.rewards.CosmeticAndMascotEngine
 import com.skillquest.core.rewards.RewardsAndRedemptionEngine
 import com.skillquest.core.skills.SkillProgressionEngine
 import com.skillquest.core.tokens.DeterministicLedgerKeys
@@ -36,6 +37,7 @@ interface Authority {
     val missions: MissionAndAchievementEngine
     val games: GameSessionEngine
     val rewards: RewardsAndRedemptionEngine
+    val cosmetics: CosmeticAndMascotEngine
     val playControl: PlayControlEngine
     val notifications: NotificationEngine
     val contentValidator: ContentPackValidator
@@ -134,6 +136,13 @@ class LocalAuthority(
         clock = clock,
         ids = ids,
         playControl = playControl
+    )
+
+    override val cosmetics = CosmeticAndMascotEngine(
+        db = db,
+        tokens = tokens,
+        clock = clock,
+        ids = ids
     )
 
     override val contentValidator = ContentPackValidator()

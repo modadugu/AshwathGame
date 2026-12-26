@@ -33,6 +33,8 @@ object DeterministicLedgerKeys {
     fun redeemRedemption(requestId: String): String = "REDEEM:$requestId"
     fun refundRedemption(requestId: String, step: String = "FINAL"): String = "REFUND:$requestId:$step"
     fun parentAdjustment(operationId: String): String = "ADJUST:$operationId"
+    fun reserveCosmetic(childId: String, itemId: String): String = "RESERVE:COSMETIC:$childId:$itemId"
+    fun redeemCosmetic(childId: String, itemId: String): String = "REDEEM:COSMETIC:$childId:$itemId"
 }
 
 /**
@@ -160,6 +162,48 @@ class TokenLedgerEngine(
         actor = actor,
         note = note
     )
+
+    /**
+     * Instant in-app cosmetic unlock spend using the standard two-step RESERVE -> REDEEM
+     * ledger lifecycle with deterministic idempotency keys so ledger reconciliation
+     * remains 100% exact and retries can never double-charge.
+     */
+    internal suspend fun postInstantCosmeticSpend(
+        familyId: String,
+        childId: String,
+        amount: Long,
+        itemId: String,
+        itemTitle: String
+    ): DomainResult<TokenTransactionRecord> {
+        val reserveRes = postTransactionInternal(
+            familyId = familyId,
+            childId = childId,
+            type = TransactionType.RESERVE,
+            direction = TransactionDirection.MOVE,
+            amount = amount,
+            sourceActivity = "COSMETIC_UNLOCK",
+            sourceEntityId = itemId,
+            idempotencyKey = DeterministicLedgerKeys.reserveCosmetic(childId, itemId),
+            redemptionRequestId = null,
+            actor = "CHILD:$childId",
+            note = "Unlock $itemTitle"
+        )
+        if (reserveRes is DomainResult.Failure) return reserveRes
+
+        return postTransactionInternal(
+            familyId = familyId,
+            childId = childId,
+            type = TransactionType.REDEEM,
+            direction = TransactionDirection.DEBIT,
+            amount = amount,
+            sourceActivity = "COSMETIC_UNLOCK",
+            sourceEntityId = itemId,
+            idempotencyKey = DeterministicLedgerKeys.redeemCosmetic(childId, itemId),
+            redemptionRequestId = null,
+            actor = "CHILD:$childId",
+            note = "Unlocked $itemTitle"
+        )
+    }
 
     /**
      * Parent-authorized adjustment (bonus or correction). Requires active, non-expired ParentContext.

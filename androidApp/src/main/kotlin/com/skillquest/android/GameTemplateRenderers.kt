@@ -56,6 +56,7 @@ import com.skillquest.core.domain.DomainResult
 import com.skillquest.core.domain.GameCompletionResultView
 import com.skillquest.core.domain.GamePromptQuestionView
 import com.skillquest.core.domain.GameSessionView
+import com.skillquest.core.domain.RevealedAnswerView
 import com.skillquest.core.domain.TemplateId
 import com.skillquest.core.theme.ThemePaletteTokens
 import java.util.Locale
@@ -81,6 +82,10 @@ fun ActiveGameSessionScreen(
 
     var currentIndex by remember(session.sessionId) { mutableIntStateOf(0) }
     var feedback by remember(session.sessionId, currentIndex) { mutableStateOf<AnswerFeedbackView?>(null) }
+    var hintText by remember(session.sessionId, currentIndex) { mutableStateOf<String?>(null) }
+    var hintsUsedCount by remember(session.sessionId, currentIndex) { mutableIntStateOf(0) }
+    var eliminatedOptions by remember(session.sessionId, currentIndex) { mutableStateOf<Set<String>>(emptySet()) }
+    var revealedAnswer by remember(session.sessionId, currentIndex) { mutableStateOf<RevealedAnswerView?>(null) }
     var stagedTileOption by remember(session.sessionId, currentIndex) { mutableStateOf<String?>(null) }
     var completionResult by remember(session.sessionId) { mutableStateOf<GameCompletionResultView?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -127,25 +132,65 @@ fun ActiveGameSessionScreen(
 
     if (currentQuestion == null) return
 
+    val isSolved = feedback?.isCorrect == true
+
     fun handleOptionCommit(chosenOption: String) {
-        if (feedback != null) return
+        if (isSolved) return
         when (val res = authority.games.submitAnswer(
             childContext = childContext,
             sessionId = session.sessionId,
             position = currentQuestion.position,
-            selectedOption = chosenOption
+            selectedOption = chosenOption,
+            hintsUsed = hintsUsedCount
         )) {
             is DomainResult.Success -> {
                 feedback = res.value
                 errorMessage = null
+                if (!res.value.isCorrect) {
+                    eliminatedOptions = eliminatedOptions + chosenOption
+                }
                 if (audioInstructionsEnabled) {
-                    val prefix = if (res.value.isCorrect) "Awesome job!" else "Nice try!"
-                    speakText("$prefix ${res.value.explanation}")
+                    if (res.value.isCorrect) {
+                        speakText("Awesome job! ${res.value.explanation}")
+                    } else {
+                        speakText("Not quite! Try another answer or tap Hint.")
+                    }
                 }
             }
             is DomainResult.Failure -> {
                 errorMessage = res.error.message
             }
+        }
+    }
+
+    fun triggerHint() {
+        when (val res = authority.games.requestHint(
+            childContext = childContext,
+            sessionId = session.sessionId,
+            position = currentQuestion.position,
+            alreadyEliminatedOptions = eliminatedOptions.toList()
+        )) {
+            is DomainResult.Success -> {
+                hintText = res.value.hintText
+                hintsUsedCount += 1
+                res.value.eliminatedOption?.let { eliminatedOptions = eliminatedOptions + it }
+                errorMessage = null
+            }
+            is DomainResult.Failure -> errorMessage = res.error.message
+        }
+    }
+
+    fun triggerRevealAnswer() {
+        when (val res = authority.games.revealAnswer(
+            childContext = childContext,
+            sessionId = session.sessionId,
+            position = currentQuestion.position
+        )) {
+            is DomainResult.Success -> {
+                revealedAnswer = res.value
+                errorMessage = null
+            }
+            is DomainResult.Failure -> errorMessage = res.error.message
         }
     }
 
@@ -196,12 +241,62 @@ fun ActiveGameSessionScreen(
             Text(text = errorMessage!!, color = Color(palette.dangerHex), fontWeight = FontWeight.SemiBold)
         }
 
+        if (!isSolved) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = ::triggerHint,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(palette.tokenGoldHex))
+                ) {
+                    Text(if (hintsUsedCount > 0) "Another Hint" else "Hint")
+                }
+                OutlinedButton(onClick = ::triggerRevealAnswer) {
+                    Text("Reveal Answer")
+                }
+            }
+            hintText?.let { h ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(palette.surfaceHex)),
+                    border = BorderStroke(1.5.dp, Color(palette.tokenGoldHex)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Hint: $h",
+                        color = Color(palette.textPrimaryHex),
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
+            revealedAnswer?.let { rev ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(palette.surfaceHex)),
+                    border = BorderStroke(1.5.dp, Color(palette.secondaryHex)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "Answer Revealed: ${rev.correctAnswer}",
+                            fontWeight = FontWeight.Bold,
+                            color = Color(palette.secondaryHex)
+                        )
+                        Text(text = rev.explanation, color = Color(palette.textPrimaryHex))
+                        Text(
+                            text = "Tap '${rev.correctAnswer}' below to retry and lock it in!",
+                            fontSize = 12.sp,
+                            color = Color(palette.textSecondaryHex)
+                        )
+                    }
+                }
+            }
+        }
+
+        val rendererFeedback = if (isSolved) feedback else null
+
         // Dispatch to the specific configuration-driven Template Renderer
         when (session.templateId) {
             TemplateId.QUIZ_ADVENTURE -> QuizAdventureTemplateRenderer(
                 instructions = session.instructions,
                 question = currentQuestion,
-                feedback = feedback,
+                feedback = rendererFeedback,
                 palette = palette,
                 onSelectAnswer = ::handleOptionCommit
             )
@@ -210,7 +305,7 @@ fun ActiveGameSessionScreen(
                 instructions = session.instructions,
                 question = currentQuestion,
                 stagedTile = stagedTileOption,
-                feedback = feedback,
+                feedback = rendererFeedback,
                 palette = palette,
                 onStageTile = { stagedTileOption = it },
                 onCommitTile = { stagedTileOption?.let(::handleOptionCommit) }
@@ -219,7 +314,7 @@ fun ActiveGameSessionScreen(
             TemplateId.SPELLING_READING -> SpellingReadingTemplateRenderer(
                 instructions = session.instructions,
                 question = currentQuestion,
-                feedback = feedback,
+                feedback = rendererFeedback,
                 palette = palette,
                 onSpeakClue = { speakText(currentQuestion.prompt) },
                 onSelectAnswer = ::handleOptionCommit
@@ -228,13 +323,13 @@ fun ActiveGameSessionScreen(
             TemplateId.LOGIC_PUZZLE -> LogicPuzzleTemplateRenderer(
                 instructions = session.instructions,
                 question = currentQuestion,
-                feedback = feedback,
+                feedback = rendererFeedback,
                 palette = palette,
                 onSelectAnswer = ::handleOptionCommit
             )
         }
 
-        // Instant Core-Verified Feedback & Next / Finish CTA
+        // Instant Core-Verified Feedback & Next / Retry CTA
         if (feedback != null) {
             val fb = feedback!!
             val bannerColor = if (fb.isCorrect) Color(palette.successHex) else Color(palette.dangerHex)
@@ -248,17 +343,25 @@ fun ActiveGameSessionScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.CheckCircle, contentDescription = null, tint = bannerColor)
                         Text(
-                            text = if (fb.isCorrect) "Correct!" else "Keep Learning!",
+                            text = if (fb.isCorrect) "Correct!" else "Not quite — try again!",
                             fontSize = 19.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = bannerColor
                         )
                     }
-                    Text(
-                        text = fb.explanation,
-                        fontSize = palette.bodyFontSizeSp.sp,
-                        color = Color(palette.textPrimaryHex)
-                    )
+                    if (fb.isCorrect) {
+                        Text(
+                            text = fb.explanation,
+                            fontSize = palette.bodyFontSizeSp.sp,
+                            color = Color(palette.textPrimaryHex)
+                        )
+                    } else {
+                        Text(
+                            text = "Pick another choice above to retry, tap Hint for a clue, or tap Reveal Answer.",
+                            fontSize = palette.bodyFontSizeSp.sp,
+                            color = Color(palette.textSecondaryHex)
+                        )
+                    }
                     val isLastQuestion = currentIndex == session.questions.lastIndex
                     Button(
                         onClick = {
@@ -279,7 +382,12 @@ fun ActiveGameSessionScreen(
                             .defaultMinSize(minHeight = palette.minTouchTargetDp.dp)
                     ) {
                         Text(
-                            text = if (isLastQuestion) "Finish Quest & Claim Rewards" else "Next Challenge",
+                            text = when {
+                                fb.isCorrect && isLastQuestion -> "Finish Quest & Claim Rewards"
+                                fb.isCorrect -> "Next Challenge"
+                                isLastQuestion -> "Finish Quest Anyway"
+                                else -> "Skip to Next Challenge"
+                            },
                             color = Color(palette.onPrimaryHex),
                             fontWeight = FontWeight.Bold
                         )

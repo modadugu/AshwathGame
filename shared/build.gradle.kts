@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 import org.gradle.internal.os.OperatingSystem
 
 plugins {
@@ -28,6 +29,7 @@ kotlin {
     // Apple targets are registered so source sets & SKIE configuration stay tracked;
     // actual native linking runs on macOS hosts / GitHub Actions macos-latest CI.
     if (OperatingSystem.current().isMacOsX) {
+        val xcf = XCFramework("SkillQuestShared")
         listOf(
             iosX64(),
             iosArm64(),
@@ -36,6 +38,7 @@ kotlin {
             iosTarget.binaries.framework {
                 baseName = "SkillQuestShared"
                 isStatic = true
+                xcf.add(this)
             }
         }
     }

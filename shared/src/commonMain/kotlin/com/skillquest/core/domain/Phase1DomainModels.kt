@@ -49,6 +49,7 @@ data class GameCatalogItemView(
     val durationMinutes: Int,
     val rewardTokens: Long,
     val questionCount: Int,
+    val questionBankSize: Int = questionCount,
     val minimumAccuracyPct: Double,
     val instructions: String
 )
@@ -86,6 +87,23 @@ data class AnswerFeedbackView(
     val position: Int,
     val selectedOption: String,
     val isCorrect: Boolean,
+    val explanation: String
+)
+
+@Serializable
+data class QuestionHintView(
+    val sessionId: String,
+    val position: Int,
+    val hintText: String,
+    val eliminatedOption: String?,
+    val hintsUsedForQuestion: Int
+)
+
+@Serializable
+data class RevealedAnswerView(
+    val sessionId: String,
+    val position: Int,
+    val correctAnswer: String,
     val explanation: String
 )
 
@@ -229,4 +247,63 @@ data class ParentOverviewMetrics(
     val pendingApprovalRequestsCount: Int,
     val enforcementStatus: EnforcementStatus,
     val hardwareVerified: Boolean
+)
+
+@Serializable
+enum class CosmeticCategory {
+    ACCESSORY,
+    TITLE_BADGE,
+    CARD_THEME
+}
+
+@Serializable
+data class CosmeticShopItemView(
+    val itemId: String,
+    val category: CosmeticCategory,
+    val title: String,
+    val subtitle: String,
+    val emoji: String,
+    val tokenCost: Long,
+    val isUnlocked: Boolean,
+    val isEquipped: Boolean,
+    val canAfford: Boolean
+)
+
+@Serializable
+data class EquippedCosmeticsView(
+    val accessoryId: String?,
+    val accessoryEmoji: String?,
+    val accessoryTitle: String?,
+    val titleBadgeId: String?,
+    val titleBadgeEmoji: String?,
+    val titleBadgeLabel: String?,
+    val cardThemeId: String?,
+    val cardThemeTitle: String?
+)
+
+@Serializable
+data class MascotStageView(
+    val stageNumber: Int,
+    val title: String,
+    val companionEmoji: String,
+    val minXp: Long,
+    val perkText: String,
+    val isUnlocked: Boolean,
+    val isCurrent: Boolean
+)
+
+@Serializable
+data class MascotProgressionView(
+    val avatarKey: String,
+    val speciesName: String,
+    val stageNumber: Int,
+    val totalStages: Int,
+    val stageTitle: String,
+    val companionEmoji: String,
+    val currentXp: Long,
+    val nextStageXp: Long?,
+    val xpRemainingForNextStage: Long,
+    val stageProgressFraction: Double,
+    val cheerMessage: String,
+    val stages: List<MascotStageView>
 )

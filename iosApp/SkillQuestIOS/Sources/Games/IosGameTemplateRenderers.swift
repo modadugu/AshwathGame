@@ -101,6 +101,11 @@ public struct IosTemplateGameHostView: View {
                 colors: [Color(red: 0.24, green: 0.45, blue: 0.98), Color(red: 0.05, green: 0.65, blue: 0.91)],
                 startPoint: .topLeading, endPoint: .bottomTrailing
             )
+        } else if lower.contains("brain") || lower.contains("teaser") {
+            return LinearGradient(
+                colors: [Color(red: 0.96, green: 0.32, blue: 0.48), Color(red: 0.98, green: 0.64, blue: 0.12)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
         } else {
             return LinearGradient(
                 colors: [Color(red: 0.55, green: 0.30, blue: 0.96), Color(red: 0.85, green: 0.27, blue: 0.68)],
@@ -114,6 +119,7 @@ public struct IosTemplateGameHostView: View {
         if lower.contains("math") { return "crown.fill" }
         if lower.contains("word") { return "book.closed.fill" }
         if lower.contains("science") { return "sparkles" }
+        if lower.contains("brain") || lower.contains("teaser") { return "brain.head.profile" }
         return "puzzlepiece.extension.fill"
     }
 

@@ -31,8 +31,8 @@ import javax.crypto.SecretKey
 object AndroidDatabaseFactory {
     const val DB_NAME = "skillquest.db"
 
-    fun createDriver(context: Context): SqlDriver =
-        AndroidSqliteDriver(
+    fun createDriver(context: Context): SqlDriver {
+        val driver = AndroidSqliteDriver(
             schema = SkillQuestDatabase.Schema,
             context = context.applicationContext,
             name = DB_NAME,
@@ -44,6 +44,36 @@ object AndroidDatabaseFactory {
                 }
             }
         )
+        driver.execute(
+            identifier = null,
+            sql = """
+                CREATE TABLE IF NOT EXISTS child_cosmetic_unlocks (
+                    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+                    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+                    item_id TEXT NOT NULL,
+                    category TEXT NOT NULL CHECK (category IN ('ACCESSORY', 'TITLE_BADGE', 'CARD_THEME')),
+                    unlocked_at TEXT NOT NULL,
+                    PRIMARY KEY (child_id, item_id)
+                )
+            """.trimIndent(),
+            parameters = 0
+        )
+        driver.execute(
+            identifier = null,
+            sql = """
+                CREATE TABLE IF NOT EXISTS child_equipped_cosmetics (
+                    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+                    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+                    category TEXT NOT NULL CHECK (category IN ('ACCESSORY', 'TITLE_BADGE', 'CARD_THEME')),
+                    item_id TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (child_id, category)
+                )
+            """.trimIndent(),
+            parameters = 0
+        )
+        return driver
+    }
 }
 
 /**

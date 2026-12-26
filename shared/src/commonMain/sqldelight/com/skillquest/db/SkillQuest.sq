@@ -87,6 +87,14 @@ CREATE TABLE child_allowed_subjects (
     PRIMARY KEY (child_id, subject_id)
 );
 
+CREATE TABLE child_allowed_difficulties (
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    difficulty TEXT NOT NULL CHECK (difficulty IN ('EASY', 'MEDIUM', 'HARD', 'EXPERT')),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (child_id, difficulty)
+);
+
 CREATE TABLE child_subject_proficiencies (
     id TEXT NOT NULL PRIMARY KEY,
     family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
@@ -392,7 +400,7 @@ CREATE TABLE parental_policies (
     child_id TEXT NOT NULL UNIQUE REFERENCES children(id) ON DELETE CASCADE,
     lock_by_default INTEGER NOT NULL DEFAULT 1 CHECK (lock_by_default IN (0, 1)),
     require_approval INTEGER NOT NULL DEFAULT 1 CHECK (require_approval IN (0, 1)),
-    min_session_minutes INTEGER NOT NULL DEFAULT 15 CHECK (min_session_minutes >= 1),
+    min_session_minutes INTEGER NOT NULL DEFAULT 10 CHECK (min_session_minutes >= 1),
     max_session_minutes INTEGER NOT NULL DEFAULT 60 CHECK (max_session_minutes >= min_session_minutes),
     max_daily_minutes INTEGER NOT NULL DEFAULT 60 CHECK (max_daily_minutes >= 0),
     max_weekly_minutes INTEGER NOT NULL DEFAULT 300 CHECK (max_weekly_minutes >= 0),
@@ -741,6 +749,24 @@ CREATE TABLE notifications_local (
     body TEXT NOT NULL,
     read_at TEXT,
     created_at TEXT NOT NULL
+);
+
+CREATE TABLE child_cosmetic_unlocks (
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    item_id TEXT NOT NULL,
+    category TEXT NOT NULL CHECK (category IN ('ACCESSORY', 'TITLE_BADGE', 'CARD_THEME')),
+    unlocked_at TEXT NOT NULL,
+    PRIMARY KEY (child_id, item_id)
+);
+
+CREATE TABLE child_equipped_cosmetics (
+    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
+    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+    category TEXT NOT NULL CHECK (category IN ('ACCESSORY', 'TITLE_BADGE', 'CARD_THEME')),
+    item_id TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (child_id, category)
 );
 
 -- ============================================================================
@@ -1199,7 +1225,9 @@ selectGameVersionById:
 SELECT * FROM game_versions WHERE id = :versionId;
 
 deleteQuestionsForGameVersion:
-DELETE FROM game_questions WHERE game_version_id = :gameVersionId;
+DELETE FROM game_questions
+WHERE game_version_id = :gameVersionId
+  AND id NOT IN (SELECT question_id FROM game_session_questions);
 
 insertGameQuestion:
 INSERT INTO game_questions(
@@ -1209,10 +1237,27 @@ INSERT INTO game_questions(
 VALUES (
     :id, :gameVersionId, :skillId, :difficulty, :questionType,
     :promptJson, :optionsJson, :answerJson, :explanationJson, :createdAt, :updatedAt
-);
+)
+ON CONFLICT(id) DO UPDATE SET
+    difficulty = excluded.difficulty,
+    question_type = excluded.question_type,
+    prompt_json = excluded.prompt_json,
+    options_json = excluded.options_json,
+    answer_json = excluded.answer_json,
+    explanation_json = excluded.explanation_json,
+    updated_at = excluded.updated_at;
 
 selectQuestionsByGameVersion:
 SELECT * FROM game_questions WHERE game_version_id = :gameVersionId ORDER BY id ASC;
+
+selectRecentQuestionIdsByChild:
+SELECT gsq.question_id
+FROM game_session_questions gsq
+JOIN game_sessions gs ON gs.id = gsq.session_id
+WHERE gsq.family_id = :familyId
+  AND gs.child_id = :childId
+ORDER BY gs.started_at DESC, gsq.position ASC
+LIMIT 60;
 
 selectQuestionById:
 SELECT * FROM game_questions WHERE id = :questionId;
@@ -1249,6 +1294,18 @@ ORDER BY w.slug ASC, g.title ASC;
 selectAllowedSubjectIdsByChild:
 SELECT subject_id FROM child_allowed_subjects
 WHERE family_id = :familyId AND child_id = :childId;
+
+selectAllowedDifficultiesByChild:
+SELECT difficulty FROM child_allowed_difficulties
+WHERE family_id = :familyId AND child_id = :childId;
+
+deleteChildAllowedDifficulties:
+DELETE FROM child_allowed_difficulties
+WHERE family_id = :familyId AND child_id = :childId;
+
+insertChildAllowedDifficulty:
+INSERT OR IGNORE INTO child_allowed_difficulties(family_id, child_id, difficulty, created_at)
+VALUES (:familyId, :childId, :difficulty, :createdAt);
 
 -- Game Sessions & Results
 insertGameSession:
@@ -1810,6 +1867,31 @@ LIMIT :limit;
 
 markNotificationRead:
 UPDATE notifications_local SET read_at = :readAt WHERE family_id = :familyId AND id = :notificationId;
+
+-- Avatar Cosmetics, Badges & Themes
+selectUnlockedCosmeticsByChild:
+SELECT * FROM child_cosmetic_unlocks
+WHERE family_id = :familyId AND child_id = :childId
+ORDER BY unlocked_at ASC;
+
+insertUnlockedCosmetic:
+INSERT OR IGNORE INTO child_cosmetic_unlocks(family_id, child_id, item_id, category, unlocked_at)
+VALUES (:familyId, :childId, :itemId, :category, :unlockedAt);
+
+selectEquippedCosmeticsByChild:
+SELECT * FROM child_equipped_cosmetics
+WHERE family_id = :familyId AND child_id = :childId;
+
+upsertEquippedCosmetic:
+INSERT INTO child_equipped_cosmetics(family_id, child_id, category, item_id, updated_at)
+VALUES (:familyId, :childId, :category, :itemId, :updatedAt)
+ON CONFLICT(child_id, category) DO UPDATE SET
+    item_id = excluded.item_id,
+    updated_at = excluded.updated_at;
+
+deleteEquippedCosmeticByCategory:
+DELETE FROM child_equipped_cosmetics
+WHERE family_id = :familyId AND child_id = :childId AND category = :category;
 
 
 

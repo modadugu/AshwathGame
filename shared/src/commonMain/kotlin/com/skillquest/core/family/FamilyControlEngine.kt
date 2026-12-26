@@ -7,6 +7,7 @@ import com.skillquest.core.domain.AuditLogEntry
 import com.skillquest.core.domain.ChildContext
 import com.skillquest.core.domain.ChildSummary
 import com.skillquest.core.domain.ControlledAppStatus
+import com.skillquest.core.domain.Difficulty
 import com.skillquest.core.domain.DomainError
 import com.skillquest.core.domain.DomainException
 import com.skillquest.core.domain.DomainResult
@@ -364,7 +365,7 @@ class FamilyControlEngine(
                     childId = childId,
                     lockByDefault = 1L,
                     requireApproval = 1L,
-                    minSessionMinutes = 15L,
+                    minSessionMinutes = 10L,
                     maxSessionMinutes = 60L,
                     maxDailyMinutes = 60L,
                     maxWeeklyMinutes = 300L,
@@ -714,6 +715,66 @@ class FamilyControlEngine(
         } else {
             DomainResult.Success(Unit)
         }
+    }
+
+    fun getChildAllowedDifficulties(familyId: String, childId: String): List<Difficulty> {
+        val rows = db.skillQuestQueries.selectAllowedDifficultiesByChild(
+            familyId = familyId,
+            childId = childId
+        ).executeAsList()
+        if (rows.isEmpty()) {
+            return listOf(Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD)
+        }
+        return rows.mapNotNull { runCatching { Difficulty.valueOf(it) }.getOrNull() }
+            .distinct()
+            .sortedBy { it.ordinal }
+    }
+
+    fun setChildAllowedDifficulties(
+        parentContext: ParentContext,
+        childId: String,
+        difficulties: List<Difficulty>
+    ): DomainResult<List<Difficulty>> {
+        val now = clock.nowUtc()
+        if (parentContext.isExpired(now)) {
+            return DomainResult.Failure(DomainError.ParentSessionExpired())
+        }
+        db.skillQuestQueries.selectChildById(parentContext.familyId, childId).executeAsOneOrNull()
+            ?: return DomainResult.Failure(DomainError.NotFound("Child $childId not found"))
+        val distinct = difficulties.distinct().sortedBy { it.ordinal }
+        if (distinct.isEmpty()) {
+            return DomainResult.Failure(
+                DomainError.Validation("difficulties", "Select at least one challenge level (Easy, Medium, or Hard)")
+            )
+        }
+        val nowStr = now.toString()
+        val before = getChildAllowedDifficulties(parentContext.familyId, childId)
+        db.transaction {
+            db.skillQuestQueries.deleteChildAllowedDifficulties(
+                familyId = parentContext.familyId,
+                childId = childId
+            )
+            for (diff in distinct) {
+                db.skillQuestQueries.insertChildAllowedDifficulty(
+                    familyId = parentContext.familyId,
+                    childId = childId,
+                    difficulty = diff.name,
+                    createdAt = nowStr
+                )
+            }
+            db.skillQuestQueries.insertAuditLog(
+                id = ids.newUuid(),
+                familyId = parentContext.familyId,
+                actor = "PARENT:${parentContext.parentId}",
+                action = "CHILD_DIFFICULTIES_UPDATED",
+                resourceType = "CHILD",
+                resourceId = childId,
+                beforeJson = """{"difficulties":[${before.joinToString(",") { "\"${it.name}\"" }}]}""",
+                afterJson = """{"difficulties":[${distinct.joinToString(",") { "\"${it.name}\"" }}]}""",
+                createdAt = nowStr
+            )
+        }
+        return DomainResult.Success(distinct)
     }
 
     fun listAuditLogs(parentContext: ParentContext, limit: Long = 50, offset: Long = 0): DomainResult<List<AuditLogEntry>> {

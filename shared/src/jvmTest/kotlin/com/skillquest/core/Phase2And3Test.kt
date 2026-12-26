@@ -4,6 +4,7 @@ import com.skillquest.core.authority.LocalAuthority
 import com.skillquest.core.crypto.RandomUuidGenerator
 import com.skillquest.core.domain.AgeGroup
 import com.skillquest.core.domain.ControlledAppStatus
+import com.skillquest.core.domain.CosmeticCategory
 import com.skillquest.core.domain.DomainError
 import com.skillquest.core.domain.DomainResult
 import com.skillquest.core.domain.EmergencyLockScope
@@ -144,26 +145,26 @@ class Phase2And3Test {
         assertIs<DomainResult.Failure>(prematureAssessment)
         assertIs<DomainError.Conflict>(prematureAssessment.error)
 
-        // 3. Complete Lesson 1 & Lesson 2 via practice -> +10 +10 = 20 tokens
+        // 3. Complete Lesson 1 & Lesson 2 via practice -> +5 +5 = 10 tokens
         val l1Res = authority.courses.submitLessonPractice(childCtx, lessons[0].lessonId, mapOf("ic-l1-1" to "5")).getOrThrow()
         assertTrue(l1Res.completed)
-        assertEquals(10L, l1Res.tokensAwarded)
+        assertEquals(5L, l1Res.tokensAwarded)
 
         val l2Res = authority.courses.submitLessonPractice(childCtx, lessons[1].lessonId, mapOf("ic-l2-1" to "10")).getOrThrow()
         assertTrue(l2Res.completed)
-        assertEquals(10L, l2Res.tokensAwarded)
+        assertEquals(5L, l2Res.tokensAwarded)
 
-        // 4. Pass final course assessment -> +20 assessment + 15 bonus = +35 tokens & certificate!
+        // 4. Pass final course assessment -> +10 assessment + 10 bonus = +20 tokens & certificate!
         val finalRes = authority.courses.submitCourseAssessment(childCtx, codingCourse.courseId, mapOf("ic-a-1" to "16")).getOrThrow()
         assertTrue(finalRes.passed)
         assertNotNull(finalRes.certificateCode)
-        assertEquals(35L, finalRes.tokensAwarded)
-        assertEquals(55L, finalRes.newAvailableTokens)
+        assertEquals(20L, finalRes.tokensAwarded)
+        assertEquals(30L, finalRes.newAvailableTokens)
 
         // 5. Re-submitting final assessment is idempotent (no duplicate tokens)
         val replay = authority.courses.submitCourseAssessment(childCtx, codingCourse.courseId, mapOf("ic-a-1" to "16")).getOrThrow()
         assertEquals(finalRes.certificateCode, replay.certificateCode)
-        assertEquals(55L, authority.tokens.getWallet(family.id, child.id).getOrThrow().availableBalance)
+        assertEquals(30L, authority.tokens.getWallet(family.id, child.id).getOrThrow().availableBalance)
     }
 
     @Test
@@ -180,9 +181,10 @@ class Phase2And3Test {
 
         // 1. Play and pass game -> challenge type 'GAME' recorded, status = ASSESSMENT_READY (NOT MASTERED!)
         val sess = authority.games.startGame(childCtx, multGame.gameId).getOrThrow()
-        authority.games.submitAnswer(childCtx, sess.sessionId, 0, "42").getOrThrow()
-        authority.games.submitAnswer(childCtx, sess.sessionId, 1, "72").getOrThrow()
-        authority.games.submitAnswer(childCtx, sess.sessionId, 2, "56").getOrThrow()
+        sess.questions.forEach { q ->
+            val ans = authority.db.skillQuestQueries.selectQuestionById(q.questionId).executeAsOne().answer_json
+            authority.games.submitAnswer(childCtx, sess.sessionId, q.position, ans).getOrThrow()
+        }
         val gameRes = authority.games.completeGame(childCtx, sess.sessionId).getOrThrow()
         assertEquals(MasteryStatus.ASSESSMENT_READY, gameRes.updatedSkillStatus)
 
@@ -192,11 +194,11 @@ class Phase2And3Test {
         assertEquals(MasteryStatus.ASSESSMENT_READY, stdRes.newMasteryStatus)
         assertEquals(0L, stdRes.tokensAwarded)
 
-        // 3. Pass RETENTION assessment (85%) -> all gates met (GAME + ASSESSMENT + REVISION, >=80%) -> MASTERED (+30 tokens)!
+        // 3. Pass RETENTION assessment (85%) -> all gates met (GAME + ASSESSMENT + REVISION, >=80%) -> MASTERED (+15 tokens)!
         val retRes = authority.skills.submitFormalSkillAssessment(family.id, child.id, skillId, "RETENTION", 85.0).getOrThrow()
         assertTrue(retRes.passed)
         assertEquals(MasteryStatus.MASTERED, retRes.newMasteryStatus)
-        assertEquals(30L, retRes.tokensAwarded)
+        assertEquals(15L, retRes.tokensAwarded)
 
         val events = authority.db.skillQuestQueries.selectSkillMasteryEventsByChild(family.id, child.id).executeAsList()
         assertTrue(events.any { it.event == "MASTERED" })
@@ -245,7 +247,7 @@ class Phase2And3Test {
         val child = authority.family.createChild(parentCtx, "Leo", 2018, AgeGroup.ADVENTURER_7_9, "2").getOrThrow()
 
         authority.rewards.seedDefaultRewardsCatalogForChild(parentCtx, child.id).getOrThrow()
-        authority.tokens.adjustTokensByParent(parentCtx, child.id, TransactionDirection.CREDIT, 200L, "Seed balance", "op-seed-200").getOrThrow()
+        authority.tokens.adjustTokensByParent(parentCtx, child.id, TransactionDirection.CREDIT, 500L, "Seed balance", "op-seed-500").getOrThrow()
 
         // Configure daily limit = 45m, weekly = 120m, and Monday (dayOfWeek = 1) schedule 14:00..18:00
         authority.playControl.updateParentalPolicy(
@@ -253,7 +255,7 @@ class Phase2And3Test {
             childId = child.id,
             lockByDefault = true,
             requireApproval = true,
-            minSessionMinutes = 15,
+            minSessionMinutes = 10,
             maxSessionMinutes = 60,
             maxDailyMinutes = 45,
             maxWeeklyMinutes = 120
@@ -266,7 +268,7 @@ class Phase2And3Test {
 
         val childCtx = authority.family.selectChildProfile(family.id, child.id).getOrThrow()
         val roblox30 = authority.rewards.listRewardsForChild(childCtx).first { it.title.contains("Roblox") && it.durationMinutes == 30L }
-        val roblox15 = authority.rewards.listRewardsForChild(childCtx).first { it.title.contains("Roblox") && it.durationMinutes == 15L }
+        val roblox10 = authority.rewards.listRewardsForChild(childCtx).first { it.title.contains("Roblox") && it.durationMinutes == 10L }
 
         // 1. Outside schedule (test at 12:00 UTC before 14:00..18:00 window, then advance forward to 15:00 UTC)
         clock.now = Instant.parse("2026-12-14T12:00:00Z")
@@ -278,24 +280,24 @@ class Phase2And3Test {
         clock.now = Instant.parse("2026-12-14T15:00:00Z")
         val freshParentCtx = authority.family.verifyParentPin("998877").getOrThrow()
 
-        // 2. Request 30m (35t) + another 30m (35t) -> second exceeds 45m daily limit!
+        // 2. Request 30m (275t) + another 30m (275t) -> second exceeds 45m daily limit!
         val req1 = authority.rewards.requestRewardRedemption(childCtx, roblox30.rewardId, roblox30.priceTierId, "op-r1").getOrThrow()
         val overlapFail = authority.rewards.requestRewardRedemption(childCtx, roblox30.rewardId, roblox30.priceTierId, "op-r2")
         assertIs<DomainResult.Failure>(overlapFail)
         assertIs<DomainError.DailyLimitExceeded>(overlapFail.error)
 
-        // 3. Parent approves req1 but adjusts duration down from 30m (35t) to 15m (20t) -> 15t refunded immediately!
-        val approved = authority.playControl.approveAppTimeRedemption(freshParentCtx, req1.requestId, roblox15.priceTierId, "op-app-1").getOrThrow()
-        assertEquals(20L, approved.tokenCost)
-        assertEquals(180L, authority.tokens.getWallet(family.id, child.id).getOrThrow().availableBalance)
-        assertEquals(20L, authority.tokens.getWallet(family.id, child.id).getOrThrow().pendingBalance)
+        // 3. Parent approves req1 but adjusts duration down from 30m (275t) to 10m (100t) -> 175t refunded immediately!
+        val approved = authority.playControl.approveAppTimeRedemption(freshParentCtx, req1.requestId, roblox10.priceTierId, "op-app-1").getOrThrow()
+        assertEquals(100L, approved.tokenCost)
+        assertEquals(400L, authority.tokens.getWallet(family.id, child.id).getOrThrow().availableBalance)
+        assertEquals(100L, authority.tokens.getWallet(family.id, child.id).getOrThrow().pendingBalance)
 
         // 4. Simulate OS unlock failure -> tokens auto-refunded (`FAILED_REFUNDED`)
         adapter.shouldFailUnlock = true
         val failStart = authority.playControl.startAppTimeSession(childCtx, req1.requestId, "op-start-fail")
         assertIs<DomainResult.Failure>(failStart)
         assertIs<DomainError.EnforcementFailed>(failStart.error)
-        assertEquals(200L, authority.tokens.getWallet(family.id, child.id).getOrThrow().availableBalance)
+        assertEquals(500L, authority.tokens.getWallet(family.id, child.id).getOrThrow().availableBalance)
         assertEquals(0L, authority.tokens.getWallet(family.id, child.id).getOrThrow().pendingBalance)
 
         // 5. Successful start + Emergency Lock Cascade revokes active session and refunds unstarted requests
@@ -313,12 +315,105 @@ class Phase2And3Test {
 
         assertTrue(adapter.emergencyLocked)
         assertTrue(activeSess.sessionId in adapter.revokedSessions)
-        // 10m used -> 15m tier (20t) redeemed, 15t refunded -> final available = 180t, pending = 0t, redeemed = 20t
+        // 10m used -> 10m tier (100t) redeemed, 175t refunded -> final available = 400t, pending = 0t, redeemed = 100t
         val finalWallet = authority.tokens.getWallet(family.id, child.id).getOrThrow()
-        assertEquals(180L, finalWallet.availableBalance)
+        assertEquals(400L, finalWallet.availableBalance)
         assertEquals(0L, finalWallet.pendingBalance)
-        assertEquals(20L, finalWallet.totalRedeemed)
+        assertEquals(100L, finalWallet.totalRedeemed)
         assertTrue(authority.tokens.verifyLedgerReconciliation(family.id, child.id).getOrThrow().isBalanced)
+    }
+
+    @Test
+    fun cosmeticShopUnlocksDebitLedgerIdempotentlyAndSupportEquipToggle() = runTest {
+        val (authority, _) = createAuthority()
+        val family = authority.family.setupFamily("Cosmetic Family", "UTC", "Parent", "112233").getOrThrow()
+        val parentCtx = authority.family.verifyParentPin("112233").getOrThrow()
+        val child = authority.family.createChild(parentCtx, "Ashwath", 2018, AgeGroup.ADVENTURER_7_9, "3", "fox-explorer").getOrThrow()
+        val childCtx = authority.family.selectChildProfile(family.id, child.id).getOrThrow()
+
+        // 0 tokens -> cannot unlock 15t accessory
+        val denied = authority.cosmetics.unlockCosmeticItem(childCtx, "acc-star-cap")
+        assertIs<DomainResult.Failure>(denied)
+        assertIs<DomainError.InsufficientTokens>(denied.error)
+
+        // Credit 50 tokens
+        authority.tokens.adjustTokensByParent(parentCtx, child.id, TransactionDirection.CREDIT, 50L, "Quest earnings", "op-cos-credit").getOrThrow()
+
+        // Unlock accessory (15t) + title badge (15t) -> auto-equipped
+        val unlockedAcc = authority.cosmetics.unlockCosmeticItem(childCtx, "acc-star-cap").getOrThrow()
+        assertTrue(unlockedAcc.isUnlocked)
+        assertTrue(unlockedAcc.isEquipped)
+
+        // Duplicate unlock is idempotent (must NOT double-charge!)
+        authority.cosmetics.unlockCosmeticItem(childCtx, "acc-star-cap").getOrThrow()
+        assertEquals(35L, authority.tokens.getWallet(family.id, child.id).getOrThrow().availableBalance)
+
+        authority.cosmetics.unlockCosmeticItem(childCtx, "badge-quiz-whiz").getOrThrow()
+        val walletAfter = authority.tokens.getWallet(family.id, child.id).getOrThrow()
+        assertEquals(20L, walletAfter.availableBalance)
+        assertEquals(0L, walletAfter.pendingBalance)
+        assertEquals(30L, walletAfter.totalRedeemed)
+
+        // Verify exact ledger reconciliation
+        val recon = authority.tokens.verifyLedgerReconciliation(family.id, child.id).getOrThrow()
+        assertTrue(recon.isBalanced)
+
+        // Verify equipped state & unequip toggle
+        val equipped = authority.cosmetics.getEquippedCosmetics(family.id, child.id)
+        assertEquals("acc-star-cap", equipped.accessoryId)
+        assertEquals("badge-quiz-whiz", equipped.titleBadgeId)
+
+        val afterUnequip = authority.cosmetics.unequipCosmeticCategory(childCtx, CosmeticCategory.ACCESSORY).getOrThrow()
+        assertEquals(null, afterUnequip.accessoryId)
+        assertEquals("badge-quiz-whiz", afterUnequip.titleBadgeId)
+
+        // Re-equip owned item for free
+        val reEquipped = authority.cosmetics.equipCosmeticItem(childCtx, "acc-star-cap").getOrThrow()
+        assertEquals("acc-star-cap", reEquipped.accessoryId)
+        assertEquals(20L, authority.tokens.getWallet(family.id, child.id).getOrThrow().availableBalance)
+    }
+
+    @Test
+    fun mascotProgressionEvolvesAcrossAdventureXpStagesAndMatchesAvatarSpecies() = runTest {
+        val (authority, _) = createAuthority()
+        val family = authority.family.setupFamily("Mascot Family", "UTC", "Parent", "445566").getOrThrow()
+        val parentCtx = authority.family.verifyParentPin("445566").getOrThrow()
+        val child = authority.family.createChild(parentCtx, "Maya", 2017, AgeGroup.ADVENTURER_7_9, "4", "astro-nova").getOrThrow()
+
+        // Stage 1 at 0 XP
+        val stage1 = authority.cosmetics.getMascotProgression(family.id, child.id).getOrThrow()
+        assertEquals(1, stage1.stageNumber)
+        assertEquals("Astro Nova", stage1.speciesName)
+        assertEquals(100L, stage1.nextStageXp)
+        assertEquals(100L, stage1.xpRemainingForNextStage)
+
+        // Advance child XP to 275 -> Stage 3 (threshold 250, next 500)
+        authority.db.skillQuestQueries.updateChildGameXpAndLevel(
+            gameXp = 275L,
+            gameLevel = 3L,
+            updatedAt = "2026-12-14T15:10:00Z",
+            familyId = family.id,
+            childId = child.id
+        )
+        val stage3 = authority.cosmetics.getMascotProgression(family.id, child.id).getOrThrow()
+        assertEquals(3, stage3.stageNumber)
+        assertEquals(500L, stage3.nextStageXp)
+        assertEquals(225L, stage3.xpRemainingForNextStage)
+        assertEquals(3, stage3.stages.count { it.isUnlocked })
+        assertTrue(stage3.stages[2].isCurrent)
+
+        // Advance to 950 XP -> Stage 5 Max Evolution
+        authority.db.skillQuestQueries.updateChildGameXpAndLevel(
+            gameXp = 950L,
+            gameLevel = 10L,
+            updatedAt = "2026-12-14T15:20:00Z",
+            familyId = family.id,
+            childId = child.id
+        )
+        val stage5 = authority.cosmetics.getMascotProgression(family.id, child.id).getOrThrow()
+        assertEquals(5, stage5.stageNumber)
+        assertEquals(null, stage5.nextStageXp)
+        assertEquals(1.0, stage5.stageProgressFraction)
     }
 
     private fun findRepoFile(relativePath: String): File? {

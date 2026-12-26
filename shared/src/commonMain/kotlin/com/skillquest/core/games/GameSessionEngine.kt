@@ -12,6 +12,8 @@ import com.skillquest.core.domain.GameHistoryItemView
 import com.skillquest.core.domain.GamePromptQuestionView
 import com.skillquest.core.domain.GameSessionView
 import com.skillquest.core.domain.MasteryStatus
+import com.skillquest.core.domain.QuestionHintView
+import com.skillquest.core.domain.RevealedAnswerView
 import com.skillquest.core.domain.TemplateId
 import com.skillquest.core.domain.WorldView
 import com.skillquest.core.family.FamilyControlEngine
@@ -26,6 +28,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
+import kotlin.random.Random
 
 /**
  * Configuration-Driven Game Session Engine (PRD §4.3, §5.4, §7.3, §10.4).
@@ -78,6 +81,11 @@ class GameSessionEngine(
             childId = childContext.childId
         ).executeAsList().toSet()
 
+        val allowedDifficulties = db.skillQuestQueries.selectAllowedDifficultiesByChild(
+            familyId = childContext.familyId,
+            childId = childContext.childId
+        ).executeAsList().mapNotNull { runCatching { Difficulty.valueOf(it) }.getOrNull() }.toSet()
+
         return db.skillQuestQueries.selectActiveGamesCatalog().executeAsList().mapNotNull { row ->
             val tpl = TemplateId.valueOf(row.template_id)
             val tplVer = row.template_version.toInt()
@@ -86,6 +94,8 @@ class GameSessionEngine(
             val gameAge = AgeGroup.valueOf(row.game_age_group)
             if (!includeOtherAgeGroups && gameAge != childContext.ageGroup) return@mapNotNull null
             if (allowedSubjects.isNotEmpty() && row.subject_id !in allowedSubjects) return@mapNotNull null
+            val difficulty = Difficulty.valueOf(row.difficulty)
+            if (allowedDifficulties.isNotEmpty() && difficulty !in allowedDifficulties) return@mapNotNull null
             if (worldSlug != null && row.world_slug != worldSlug) return@mapNotNull null
 
             GameCatalogItemView(
@@ -102,14 +112,32 @@ class GameSessionEngine(
                 primarySkillName = row.skill_name,
                 versionId = row.version_id,
                 versionNumber = row.version_number.toInt(),
-                difficulty = Difficulty.valueOf(row.difficulty),
+                difficulty = difficulty,
                 durationMinutes = row.duration_minutes.toInt(),
                 rewardTokens = row.reward_tokens,
-                questionCount = row.question_count.toInt(),
+                questionCount = minOf(row.question_count.toInt(), DEFAULT_SESSION_QUESTION_COUNT),
+                questionBankSize = row.question_count.toInt(),
                 minimumAccuracyPct = row.minimum_accuracy,
                 instructions = row.instructions_json
             )
-        }
+        }.sortedWith(
+            compareBy<GameCatalogItemView>(
+                { it.worldSlug },
+                { difficultyOrder(it.difficulty) },
+                { it.title }
+            )
+        )
+    }
+
+    private fun difficultyOrder(difficulty: Difficulty): Int = when (difficulty) {
+        Difficulty.EASY -> 1
+        Difficulty.MEDIUM -> 2
+        Difficulty.HARD -> 3
+        Difficulty.EXPERT -> 4
+    }
+
+    companion object {
+        const val DEFAULT_SESSION_QUESTION_COUNT = 4
     }
 
     fun startGame(childContext: ChildContext, gameId: String): DomainResult<GameSessionView> {
@@ -130,9 +158,42 @@ class GameSessionEngine(
             return DomainResult.Failure(DomainError.Conflict("Client does not support templateVersion=${version.template_version}"))
         }
 
-        val questions = db.skillQuestQueries.selectQuestionsByGameVersion(version.id).executeAsList()
-        if (questions.isEmpty()) {
+        val allowedDifficulties = db.skillQuestQueries.selectAllowedDifficultiesByChild(
+            familyId = childContext.familyId,
+            childId = childContext.childId
+        ).executeAsList().mapNotNull { runCatching { Difficulty.valueOf(it) }.getOrNull() }.toSet()
+        val gameDifficulty = Difficulty.valueOf(version.difficulty)
+        if (allowedDifficulties.isNotEmpty() && gameDifficulty !in allowedDifficulties) {
+            return DomainResult.Failure(
+                DomainError.Forbidden("Challenge level '${gameDifficulty.name}' is not enabled by your parent")
+            )
+        }
+
+        val allQuestions = db.skillQuestQueries.selectQuestionsByGameVersion(version.id).executeAsList()
+        if (allQuestions.isEmpty()) {
             return DomainResult.Failure(DomainError.Conflict("Game '${game.title}' has zero configured questions"))
+        }
+
+        // For games with a rotating question bank (> DEFAULT_SESSION_QUESTION_COUNT questions),
+        // prioritize unseen / least-recently-seen questions for this child and shuffle order & options
+        // so replays always feel fresh. Smaller fixed-size games keep deterministic ordering.
+        val isRotatingPool = allQuestions.size > DEFAULT_SESSION_QUESTION_COUNT
+        val questions = if (isRotatingPool) {
+            val recentIds = db.skillQuestQueries.selectRecentQuestionIdsByChild(
+                familyId = childContext.familyId,
+                childId = childContext.childId
+            ).executeAsList()
+            val recencyRank = mutableMapOf<String, Int>()
+            recentIds.forEachIndexed { idx, qId ->
+                if (qId !in recencyRank) recencyRank[qId] = idx
+            }
+            val unseen = allQuestions.filter { it.id !in recencyRank }.shuffled(Random.Default)
+            val seenOldestFirst = allQuestions
+                .filter { it.id in recencyRank }
+                .sortedByDescending { recencyRank[it.id] ?: Int.MAX_VALUE }
+            (unseen + seenOldestFirst).take(DEFAULT_SESSION_QUESTION_COUNT).shuffled(Random.Default)
+        } else {
+            allQuestions
         }
 
         val world = db.skillQuestQueries.selectAllWorlds().executeAsList().first { it.id == game.world_id }
@@ -162,11 +223,12 @@ class GameSessionEngine(
         }
 
         val promptViews = questions.mapIndexed { idx, q ->
+            val decodedOptions = json.decodeFromString(ListSerializer(String.serializer()), q.options_json)
             GamePromptQuestionView(
                 position = idx,
                 questionId = q.id,
                 prompt = q.prompt_json,
-                options = json.decodeFromString(ListSerializer(String.serializer()), q.options_json)
+                options = if (isRotatingPool) decodedOptions.shuffled(Random.Default) else decodedOptions
             )
         }
 
@@ -239,6 +301,117 @@ class GameSessionEngine(
                 explanation = question.explanation_json
             )
         )
+    }
+
+    /**
+     * Provides a non-spoiler guided hint and eliminates one remaining wrong option
+     * so children can reason through the problem and retry without revealing the answer.
+     */
+    fun requestHint(
+        childContext: ChildContext,
+        sessionId: String,
+        position: Int,
+        alreadyEliminatedOptions: List<String> = emptyList()
+    ): DomainResult<QuestionHintView> {
+        val session = db.skillQuestQueries.selectGameSessionById(
+            familyId = childContext.familyId,
+            sessionId = sessionId
+        ).executeAsOneOrNull()
+            ?: return DomainResult.Failure(DomainError.NotFound("Game session $sessionId not found"))
+
+        if (session.child_id != childContext.childId) {
+            return DomainResult.Failure(DomainError.Forbidden("Session belongs to a different child profile"))
+        }
+        if (session.status != "IN_PROGRESS") {
+            return DomainResult.Failure(DomainError.Conflict("Game session is already ${session.status}"))
+        }
+
+        val sessionQuestion = db.skillQuestQueries.selectGameSessionQuestions(
+            familyId = childContext.familyId,
+            sessionId = sessionId
+        ).executeAsList().firstOrNull { it.position.toInt() == position }
+            ?: return DomainResult.Failure(DomainError.Validation("position", "Invalid question position $position"))
+
+        val question = db.skillQuestQueries.selectQuestionById(sessionQuestion.question_id).executeAsOneOrNull()
+            ?: return DomainResult.Failure(DomainError.NotFound("Question definition missing"))
+
+        val allowedOptions = json.decodeFromString(ListSerializer(String.serializer()), question.options_json)
+        val wrongCandidates = allowedOptions.filter { it != question.answer_json && it !in alreadyEliminatedOptions }
+        val eliminated = wrongCandidates.firstOrNull()
+        val newHintsCount = sessionQuestion.hints_used.toInt() + 1
+
+        val hintText = buildNonSpoilerHint(
+            explanation = question.explanation_json,
+            correctAnswer = question.answer_json,
+            eliminatedOption = eliminated
+        )
+
+        return DomainResult.Success(
+            QuestionHintView(
+                sessionId = sessionId,
+                position = position,
+                hintText = hintText,
+                eliminatedOption = eliminated,
+                hintsUsedForQuestion = newHintsCount
+            )
+        )
+    }
+
+    /**
+     * Explicitly reveals the authoritative correct answer and explanation only when
+     * the child taps "Reveal Answer", allowing them to learn and retry the question.
+     */
+    fun revealAnswer(
+        childContext: ChildContext,
+        sessionId: String,
+        position: Int
+    ): DomainResult<RevealedAnswerView> {
+        val session = db.skillQuestQueries.selectGameSessionById(
+            familyId = childContext.familyId,
+            sessionId = sessionId
+        ).executeAsOneOrNull()
+            ?: return DomainResult.Failure(DomainError.NotFound("Game session $sessionId not found"))
+
+        if (session.child_id != childContext.childId) {
+            return DomainResult.Failure(DomainError.Forbidden("Session belongs to a different child profile"))
+        }
+        if (session.status != "IN_PROGRESS") {
+            return DomainResult.Failure(DomainError.Conflict("Game session is already ${session.status}"))
+        }
+
+        val sessionQuestion = db.skillQuestQueries.selectGameSessionQuestions(
+            familyId = childContext.familyId,
+            sessionId = sessionId
+        ).executeAsList().firstOrNull { it.position.toInt() == position }
+            ?: return DomainResult.Failure(DomainError.Validation("position", "Invalid question position $position"))
+
+        val question = db.skillQuestQueries.selectQuestionById(sessionQuestion.question_id).executeAsOneOrNull()
+            ?: return DomainResult.Failure(DomainError.NotFound("Question definition missing"))
+
+        return DomainResult.Success(
+            RevealedAnswerView(
+                sessionId = sessionId,
+                position = position,
+                correctAnswer = question.answer_json,
+                explanation = question.explanation_json
+            )
+        )
+    }
+
+    private fun buildNonSpoilerHint(
+        explanation: String,
+        correctAnswer: String,
+        eliminatedOption: String?
+    ): String {
+        val trimmedAnswer = correctAnswer.trim()
+        val masked = if (trimmedAnswer.length >= 2) {
+            explanation.replace(trimmedAnswer, "___", ignoreCase = true)
+        } else {
+            // Single-character answers (e.g. "A", "5", "8"): replace only whole-word occurrences
+            Regex("(?i)\\b${Regex.escape(trimmedAnswer)}\\b").replace(explanation, "___")
+        }
+        val elimNote = eliminatedOption?.let { "Ruled out '$it'. " }.orEmpty()
+        return "${elimNote}Clue: $masked"
     }
 
     /**

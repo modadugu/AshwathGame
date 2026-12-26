@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 #if canImport(SkillQuestShared)
 import SkillQuestShared
@@ -55,6 +56,7 @@ private func worldColors(slug: String) -> [Color] {
     case "word-explorer": return [Color(red: 0.06, green: 0.74, blue: 0.52), Color(red: 0.04, green: 0.56, blue: 0.56)]
     case "science-galaxy": return [Color(red: 0.22, green: 0.44, blue: 0.98), Color(red: 0.04, green: 0.68, blue: 0.92)]
     case "logic-universe": return [Color(red: 0.56, green: 0.28, blue: 0.96), Color(red: 0.86, green: 0.25, blue: 0.66)]
+    case "brain-teaser-arena": return [Color(red: 0.96, green: 0.32, blue: 0.48), Color(red: 0.98, green: 0.64, blue: 0.12)]
     default: return [.blue, .purple]
     }
 }
@@ -65,6 +67,7 @@ private func worldIcon(slug: String) -> String {
     case "word-explorer": return "book.closed.fill"
     case "science-galaxy": return "sparkles"
     case "logic-universe": return "puzzlepiece.extension.fill"
+    case "brain-teaser-arena": return "brain.head.profile"
     default: return "star.fill"
     }
 }
@@ -76,9 +79,19 @@ private func ageHeroGradient(for group: AgeGroup) -> LinearGradient {
             colors: [Color(red: 1.0, green: 0.42, blue: 0.21), Color(red: 1.0, green: 0.66, blue: 0.18)],
             startPoint: .topLeading, endPoint: .bottomTrailing
         )
+    case .builder67:
+        return LinearGradient(
+            colors: [Color(red: 0.05, green: 0.72, blue: 0.52), Color(red: 0.08, green: 0.62, blue: 0.88)],
+            startPoint: .topLeading, endPoint: .bottomTrailing
+        )
     case .adventurer79:
         return LinearGradient(
             colors: [Color(red: 0.18, green: 0.44, blue: 0.96), Color(red: 0.54, green: 0.30, blue: 0.96)],
+            startPoint: .topLeading, endPoint: .bottomTrailing
+        )
+    case .pioneer1011:
+        return LinearGradient(
+            colors: [Color(red: 0.52, green: 0.24, blue: 0.94), Color(red: 0.92, green: 0.28, blue: 0.58)],
             startPoint: .topLeading, endPoint: .bottomTrailing
         )
     case .champion1013:
@@ -121,7 +134,9 @@ private func cardThemeGradient(themeId: String?, ageGroup: AgeGroup) -> LinearGr
 private func ageThemeSegment(for group: AgeGroup) -> AgeThemeSegment {
     switch group {
     case .explorer46: return .explorer4To6
+    case .builder67: return .builder6To7
     case .adventurer79: return .adventurer7To9
+    case .pioneer1011: return .pioneer10To11
     case .champion1013: return .champion10To13
     default: return .adventurer7To9
     }
@@ -154,6 +169,41 @@ enum SkillQuestRoute {
     case childShell(ChildContext, ChildSummary)
 }
 
+private final class LiveIosScreenTimeBridge: IosScreenTimeBridge {
+    private let adapter = AppleScreenTimePlayControlAdapter.shared
+
+    func currentStatusName() -> String {
+        adapter.currentHealth(activeChildId: nil).status.rawValue
+    }
+
+    func isHardwareVerified() -> Bool {
+        adapter.currentHealth(activeChildId: nil).hardwareVerified
+    }
+
+    func missingPermissions() -> [String] {
+        adapter.currentHealth(activeChildId: nil).missingPermissions
+    }
+
+    func applyDefaultShields() -> Bool {
+        adapter.applyDefaultShields()
+        return true
+    }
+
+    func authorizeSession(sessionId: String, durationMinutes: Int32) -> Bool {
+        do {
+            try adapter.authorizeAllSelectedAppsForSession(sessionId: sessionId, durationMinutes: Int(durationMinutes))
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    func revokeAndRestoreAllShields() -> Bool {
+        adapter.revokeAndRestoreAllShields()
+        return true
+    }
+}
+
 @MainActor
 final class SkillQuestAppStore: ObservableObject {
     let authority: LocalAuthority
@@ -180,7 +230,7 @@ final class SkillQuestAppStore: ObservableObject {
         self.playControlEnabled = false
         #else
         if UserDefaults.standard.object(forKey: "com.skillquest.playcontrol.mode_playcontrol_enabled") == nil {
-            self.playControlEnabled = false
+            self.playControlEnabled = true
         } else {
             self.playControlEnabled = UserDefaults.standard.bool(forKey: "com.skillquest.playcontrol.mode_playcontrol_enabled")
         }
@@ -195,7 +245,8 @@ final class SkillQuestAppStore: ObservableObject {
         #endif
         let auth = IosAuthorityFactory.shared.create(
             bundledPackJson: packJson,
-            pinPbkdf2Iterations: iterations
+            pinPbkdf2Iterations: iterations,
+            screenTimeBridge: LiveIosScreenTimeBridge()
         )
         self.authority = auth
         reloadFamilyState()
@@ -268,6 +319,7 @@ final class SkillQuestAppStore: ObservableObject {
 
 public struct SkillQuestLiveRootView: View {
     @StateObject private var store = SkillQuestAppStore()
+    @Environment(\.scenePhase) private var scenePhase
 
     public init() {}
 
@@ -284,6 +336,11 @@ public struct SkillQuestLiveRootView: View {
                 IosParentDashboardView(store: store, parentContext: parentCtx)
             case .childShell(let childCtx, let summary):
                 IosChildFiveTabShellView(store: store, childContext: childCtx, initialChild: summary)
+            }
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active {
+                AppleScreenTimePlayControlAdapter.shared.reconcileTemporaryUnlockIfExpired()
             }
         }
     }
@@ -373,11 +430,11 @@ private struct DifficultyPill: View {
 
 private struct IosFirstRunSetupView: View {
     @ObservedObject var store: SkillQuestAppStore
-    @State private var familyName = "SkillQuest Family"
+    @State private var familyName = "Clocky the Finder Family"
     @State private var timezone = TimeZone.current.identifier
     @State private var parentName = "Parent"
     @State private var pin = ""
-    @State private var enablePlayControl = false
+    @State private var enablePlayControl = true
     @State private var isSubmitting = false
 
     var body: some View {
@@ -393,7 +450,7 @@ private struct IosFirstRunSetupView: View {
                             Text("🌟")
                                 .font(.system(size: 38))
                         }
-                        Text(enablePlayControl && !store.isLiteEdition ? "SkillQuest + PlayControl" : "SkillQuest")
+                        Text(enablePlayControl && !store.isLiteEdition ? "Clocky the Finder + PlayControl" : "Clocky the Finder")
                             .font(.title2.weight(.heavy))
                             .foregroundStyle(.white)
                         Text(
@@ -621,7 +678,8 @@ private struct IosProfilePickerView: View {
                                 .font(.system(size: 30))
                         }
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(store.family?.displayName ?? "SkillQuest Family")
+                            let displayFamily = (store.family?.displayName).map { $0 == "SkillQuest Family" ? "Clocky the Finder Family" : $0 } ?? "Clocky the Finder Family"
+                            Text(displayFamily)
                                 .font(.title2.weight(.heavy))
                                 .foregroundStyle(.white)
                             Text("Choose your explorer to jump into the worlds!")
@@ -692,7 +750,7 @@ private struct IosProfilePickerView: View {
                                             .background(Color(argbHex: palette.primaryHex).opacity(0.16))
                                             .foregroundStyle(Color(argbHex: palette.primaryHex))
                                             .clipShape(Capsule())
-                                        Text("Lv.\(child.gameLevel)")
+                                        Text(child.gameLevel == 0 ? "Starter" : "Lv.\(child.gameLevel)")
                                             .font(.caption2.weight(.heavy))
                                             .padding(.horizontal, 8)
                                             .padding(.vertical, 3)
@@ -748,7 +806,7 @@ private struct IosProfilePickerView: View {
                 )
                 .ignoresSafeArea()
             )
-            .navigationTitle("SkillQuest")
+            .navigationTitle("Clocky the Finder")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -830,6 +888,11 @@ private struct IosParentPinGateView: View {
 
 // MARK: - Parent Control Center
 
+private struct IdentifiableChildBox: Identifiable {
+    let child: ChildSummary
+    var id: String { child.id }
+}
+
 private struct IosParentDashboardView: View {
     @ObservedObject var store: SkillQuestAppStore
     let parentContext: ParentContext
@@ -842,6 +905,13 @@ private struct IosParentDashboardView: View {
     @State private var auditEntries: [AuditLogEntry] = []
     @State private var childProgressMap: [String: ChildProgressOverview] = [:]
     @State private var childDifficultiesMap: [String: [Difficulty]] = [:]
+    @State private var childWorldsGateMap: [String: Int] = [:]
+    @State private var childHorizons: [ChildLevelHorizonView] = []
+    @State private var githubRepo = "modadugu/AshwathGame"
+    @State private var githubBranch = "main"
+    @State private var showRepoSettings = false
+    @State private var isRefreshingLevels = false
+    @State private var lastRefreshReport: ContentRefreshReportView?
 
     @State private var childName = ""
     @State private var birthYear = "2018"
@@ -851,6 +921,19 @@ private struct IosParentDashboardView: View {
 
     @State private var newRewardTitle = ""
     @State private var newRewardCost = "100"
+    @State private var quickUnlockMinutesText = "15"
+    @State private var tempUnlockStatus: IosTemporaryUnlockStatus = AppleScreenTimePlayControlAdapter.shared.temporaryUnlockStatus()
+    private let tempUnlockTicker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    @State private var childDailyLimitMap: [String: Int64] = [:]
+    @State private var childScheduleModeMap: [String: String] = [:]
+    @State private var editingChild: ChildSummary?
+    @State private var editChildName = ""
+    @State private var editChildGrade = ""
+    @State private var editChildAgeGroup: AgeGroup = .adventurer79
+    @State private var showChangePinCard = false
+    @State private var currentPinInput = ""
+    @State private var newPinInput = ""
 
     private func refreshAll() async {
         let auth = store.authority
@@ -868,14 +951,38 @@ private struct IosParentDashboardView: View {
         store.reloadFamilyState()
         var map: [String: ChildProgressOverview] = [:]
         var diffMap: [String: [Difficulty]] = [:]
+        var gateMap: [String: Int] = [:]
+        var dailyMap: [String: Int64] = [:]
+        var schedMap: [String: String] = [:]
         for child in store.children {
             if case .success(let prog) = unwrap(auth.skills.getChildProgressOverview(familyId: parentContext.familyId, childId: child.id)) {
                 map[child.id] = prog
             }
             diffMap[child.id] = auth.family.getChildAllowedDifficulties(familyId: parentContext.familyId, childId: child.id)
+            gateMap[child.id] = Int(auth.family.getRequiredWorldsPerLevel(familyId: parentContext.familyId, childId: child.id))
+            if case .success(let pol) = unwrap(auth.family.getParentalPolicy(familyId: parentContext.familyId, childId: child.id)) {
+                dailyMap[child.id] = pol.maxDailyMinutes
+            }
+            let scheds = auth.playControl.listSchedulesForChild(familyId: parentContext.familyId, childId: child.id)
+            if scheds.isEmpty {
+                schedMap[child.id] = "ANYTIME"
+            } else if scheds.first?.startLocal == "15:00" && scheds.first?.endLocal == "20:00" {
+                schedMap[child.id] = "3TO8"
+            } else if scheds.first?.startLocal == "16:00" && scheds.first?.endLocal == "19:00" {
+                schedMap[child.id] = "4TO7"
+            } else {
+                schedMap[child.id] = "CUSTOM"
+            }
         }
         childProgressMap = map
         childDifficultiesMap = diffMap
+        childWorldsGateMap = gateMap
+        childDailyLimitMap = dailyMap
+        childScheduleModeMap = schedMap
+        childHorizons = auth.contentSync.getChildrenLevelHorizons(
+            familyId: parentContext.familyId,
+            levelsAhead: 4
+        )
     }
 
     var body: some View {
@@ -922,6 +1029,9 @@ private struct IosParentDashboardView: View {
                     }
                 }
             }
+            .onAppear {
+                Task { await refreshAll() }
+            }
             .task(id: selectedTab) {
                 await refreshAll()
             }
@@ -957,6 +1067,125 @@ private struct IosParentDashboardView: View {
                     kpiTile(title: "Tokens Earned", value: "\(overview?.totalTokensEarned ?? 0)", icon: "sparkles", colors: [.purple, .pink])
                 }
 
+                // GitHub Refresh Levels & Challenges Card
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Label("Refresh Levels & Challenges", systemImage: "arrow.triangle.2.circlepath.circle.fill")
+                            .font(.headline.bold())
+                            .foregroundStyle(.indigo)
+                        Spacer()
+                        Text("GitHub Sync")
+                            .font(.caption2.weight(.heavy))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Color.blue.opacity(0.14))
+                            .foregroundStyle(.blue)
+                            .clipShape(Capsule())
+                    }
+
+                    Text("Checks GitHub (\(githubRepo) · \(githubBranch)) for new challenges and automatically adds the next 4 levels based on where each child currently stands.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    if !childHorizons.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(childHorizons, id: \.childId) { h in
+                                HStack {
+                                    Text("• \(h.childName): Lv.\(h.currentLevel)")
+                                        .font(.caption.weight(.bold))
+                                    Spacer()
+                                    Text("Ready ≤ Lv.\(h.highestInstalledLevel) · Next: Lv.\(h.nextTargetStartLevel)–\(h.nextTargetEndLevel)")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(.indigo)
+                                }
+                            }
+                        }
+                        .padding(10)
+                        .background(Color.indigo.opacity(0.06))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+
+                    Button {
+                        isRefreshingLevels = true
+                        feedback = "Syncing levels & challenges from GitHub..."
+                        Task {
+                            if let res = try? await store.authority.contentSync.refreshFromGitHubAndExpandLevels(
+                                parentContext: parentContext,
+                                repository: githubRepo,
+                                branch: githubBranch,
+                                levelsAhead: 4
+                            ) {
+                                switch unwrap(res) {
+                                case .success(let report):
+                                    lastRefreshReport = report
+                                    feedback = report.statusMessage
+                                    await refreshAll()
+                                case .failure(let err):
+                                    feedback = err.message
+                                }
+                            }
+                            isRefreshingLevels = false
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if isRefreshingLevels {
+                                ProgressView()
+                                    .tint(.white)
+                            } else {
+                                Image(systemName: "icloud.and.arrow.down.fill")
+                            }
+                            Text(isRefreshingLevels ? "Refreshing from GitHub..." : "Refresh Levels & Challenges")
+                                .font(.subheadline.weight(.heavy))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(
+                            LinearGradient(
+                                colors: [Color(red: 0.16, green: 0.45, blue: 0.98), Color(red: 0.48, green: 0.28, blue: 0.95)],
+                                startPoint: .leading, endPoint: .trailing
+                            )
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isRefreshingLevels)
+
+                    if let report = lastRefreshReport {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(report.githubReachable ? "✅ GitHub Connected" : "⚡ Offline Adaptive Expansion")
+                                .font(.caption.weight(.heavy))
+                                .foregroundStyle(report.githubReachable ? .green : .orange)
+                            Text("Added \(report.newChallengesAdded) new challenges · Library now: \(report.totalChallengesNow) challenges (\(report.totalQuestionsNow) questions)")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(.secondarySystemBackground))
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
+
+                    DisclosureGroup("GitHub Source Settings", isExpanded: $showRepoSettings) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            TextField("owner/repo", text: $githubRepo)
+                                .textFieldStyle(.roundedBorder)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                            TextField("Branch (e.g. main)", text: $githubBranch)
+                                .textFieldStyle(.roundedBorder)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                        }
+                        .padding(.top, 6)
+                    }
+                    .font(.caption.weight(.semibold))
+                }
+                .padding(18)
+                .background(Color(.systemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+                .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
+
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         Text("Family Experience Mode")
@@ -971,7 +1200,7 @@ private struct IosParentDashboardView: View {
                             .clipShape(Capsule())
                     }
                     if store.isLiteEdition {
-                        Text("SkillQuest Sharing Edition runs in Learning & Avatar Rewards mode — kids unlock avatar gear, badges, card themes, and parent-approved family rewards with zero Screen Time setup required.")
+                        Text("Clocky the Finder Sharing Edition runs in Learning & Avatar Rewards mode — kids unlock avatar gear, badges, card themes, and parent-approved family rewards with zero Screen Time setup required.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     } else {
@@ -1012,12 +1241,13 @@ private struct IosParentDashboardView: View {
                         HStack {
                             Text("Status")
                             Spacer()
+                            let isActive = health?.status == .active
                             Text(health?.status.name ?? "NOT_CONNECTED")
                                 .font(.caption.weight(.heavy))
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 4)
-                                .background(Color.orange.opacity(0.18))
-                                .foregroundStyle(.orange)
+                                .background((isActive ? Color.green : Color.orange).opacity(0.18))
+                                .foregroundStyle(isActive ? .green : .orange)
                                 .clipShape(Capsule())
                         }
                         HStack {
@@ -1027,7 +1257,7 @@ private struct IosParentDashboardView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
-                        NavigationLink {
+        NavigationLink {
                             IosParentPlayControlView()
                         } label: {
                             Label("Open iOS Screen Time Controls", systemImage: "hourglass.circle.fill")
@@ -1035,6 +1265,82 @@ private struct IosParentDashboardView: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(.indigo)
+
+                        Divider()
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Temporary Unlock Lift (Auto-Relock)")
+                                .font(.subheadline.weight(.bold))
+                            if tempUnlockStatus.isActive {
+                                HStack {
+                                    let mins = tempUnlockStatus.remainingSeconds / 60
+                                    let secs = tempUnlockStatus.remainingSeconds % 60
+                                    Text(String(format: "🔓 Unlocked · Relocks in %02d:%02d", mins, secs))
+                                        .font(.caption.monospacedDigit().weight(.heavy))
+                                        .foregroundStyle(.green)
+                                    Spacer()
+                                    Button("Lock Now") {
+                                        AppleScreenTimePlayControlAdapter.shared.endTemporaryUnlockAndRelock()
+                                        tempUnlockStatus = AppleScreenTimePlayControlAdapter.shared.temporaryUnlockStatus()
+                                        feedback = "🔒 Apps re-locked immediately."
+                                    }
+                                    .font(.caption.weight(.bold))
+                                    .buttonStyle(.borderedProminent)
+                                    .tint(.red)
+                                }
+                            } else {
+                                HStack(spacing: 6) {
+                                    ForEach([15, 30, 60], id: \.self) { preset in
+                                        let isSel = quickUnlockMinutesText == "\(preset)"
+                                        Button("\(preset)m") {
+                                            quickUnlockMinutesText = "\(preset)"
+                                        }
+                                        .font(.caption2.weight(.heavy))
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 5)
+                                        .background(isSel ? Color.indigo : Color(.secondarySystemBackground))
+                                        .foregroundStyle(isSel ? .white : .primary)
+                                        .clipShape(Capsule())
+                                        .buttonStyle(.plain)
+                                    }
+                                    TextField("Mins", text: $quickUnlockMinutesText)
+                                        .keyboardType(.numberPad)
+                                        .textFieldStyle(.roundedBorder)
+                                        .frame(width: 64)
+                                    Button {
+                                        guard let mins = Int(quickUnlockMinutesText.trimmingCharacters(in: .whitespaces)),
+                                              mins >= 1, mins <= 240 else {
+                                            feedback = "Enter a number between 1 and 240 minutes."
+                                            return
+                                        }
+                                        let summary = AppleScreenTimePlayControlAdapter.shared.selectionSummary()
+                                        guard summary.totalCount > 0 else {
+                                            feedback = "Open iOS Screen Time Controls and select apps/categories first."
+                                            return
+                                        }
+                                        if let st = try? AppleScreenTimePlayControlAdapter.shared.startTemporaryUnlock(durationMinutes: mins) {
+                                            tempUnlockStatus = st
+                                            let when = st.expiresAt?.formatted(date: .omitted, time: .shortened) ?? ""
+                                            feedback = "🔓 Lifted lock for \(mins) min — auto-locks at \(when)."
+                                        }
+                                    } label: {
+                                        Text("Lift Lock")
+                                            .font(.caption.weight(.heavy))
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                    .tint(.green)
+                                    .disabled(health?.status != .active)
+                                }
+                            }
+                        }
+                        .onReceive(tempUnlockTicker) { _ in
+                            let prev = tempUnlockStatus.isActive
+                            let next = AppleScreenTimePlayControlAdapter.shared.temporaryUnlockStatus()
+                            tempUnlockStatus = next
+                            if prev && !next.isActive {
+                                feedback = "🔒 Temporary unlock expired — apps are locked again."
+                            }
+                        }
 
                         Button(role: .destructive) {
                             Task {
@@ -1066,6 +1372,53 @@ private struct IosParentDashboardView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 18))
                     .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
                 }
+
+                // Parent Security: Change PIN
+                VStack(alignment: .leading, spacing: 10) {
+                    Button {
+                        withAnimation { showChangePinCard.toggle() }
+                    } label: {
+                        HStack {
+                            Label("Parent Security (Change PIN)", systemImage: "key.fill")
+                                .font(.headline.bold())
+                            Spacer()
+                            Image(systemName: showChangePinCard ? "chevron.up" : "chevron.down")
+                        }
+                    }
+                    .buttonStyle(.plain)
+
+                    if showChangePinCard {
+                        SecureField("Current PIN", text: $currentPinInput)
+                            .keyboardType(.numberPad)
+                            .textFieldStyle(.roundedBorder)
+                        SecureField("New PIN (6–12 digits)", text: $newPinInput)
+                            .keyboardType(.numberPad)
+                            .textFieldStyle(.roundedBorder)
+                        Button("Update Parent PIN") {
+                            let res = store.authority.family.changeParentPin(
+                                parentContext: parentContext,
+                                currentPin: currentPinInput,
+                                newPin: newPinInput
+                            )
+                            switch unwrap(res) {
+                            case .success:
+                                currentPinInput = ""
+                                newPinInput = ""
+                                showChangePinCard = false
+                                feedback = "🔐 Parent PIN updated successfully!"
+                            case .failure(let err):
+                                feedback = err.message
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.indigo)
+                        .disabled(currentPinInput.count < 6 || newPinInput.count < 6)
+                    }
+                }
+                .padding(18)
+                .background(Color(.systemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+                .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
             }
             .padding(16)
         }
@@ -1081,10 +1434,11 @@ private struct IosParentDashboardView: View {
                         .keyboardType(.numberPad)
                     TextField("Grade", text: $gradeLevel)
                 }
-                Picker("Age Theme", selection: $selectedAgeGroup) {
-                    Text("Explorer (4–6)").tag(AgeGroup.explorer46)
-                    Text("Adventurer (7–9)").tag(AgeGroup.adventurer79)
-                    Text("Champion (10–13)").tag(AgeGroup.champion1013)
+                Picker("Age Group (Ages 6–13)", selection: $selectedAgeGroup) {
+                    Text("Builder (Ages 6–7)").tag(AgeGroup.builder67)
+                    Text("Adventurer (Ages 8–9)").tag(AgeGroup.adventurer79)
+                    Text("Pioneer (Ages 10–11)").tag(AgeGroup.pioneer1011)
+                    Text("Champion (Ages 12–13)").tag(AgeGroup.champion1013)
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Challenge Levels Presented to Child")
@@ -1144,7 +1498,9 @@ private struct IosParentDashboardView: View {
                         VStack(alignment: .leading, spacing: 5) {
                             Text("\(child.displayName) · Grade \(child.gradeLevel)")
                                 .font(.headline)
-                            Text("Adventure Lv.\(prog?.gameLevel ?? child.gameLevel) (\(prog?.gameXp ?? child.gameXp) XP) · Passed: \(prog?.totalGamesPassed ?? 0)")
+                            let lvl = prog?.gameLevel ?? child.gameLevel
+                            let lvlLabel = lvl == 0 ? "Starter" : "Lv.\(lvl)"
+                            Text("Adventure \(lvlLabel) · \(prog?.lifetimeEarnedTokens ?? child.gameXp) lifetime tokens · Worlds: \(prog?.completedWorldsForNextLevel ?? 0)/\(prog?.requiredWorldsForNextLevel ?? 3) · Passed: \(prog?.totalGamesPassed ?? 0)")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             Text("Skills: \(prog?.skillsAssessmentReadyCount ?? 0) Ready · \(prog?.skillsInProgressCount ?? 0) Active · \(prog?.skillsNeedingRevisionCount ?? 0) Revision")
@@ -1168,34 +1524,248 @@ private struct IosParentDashboardView: View {
                                 }
                             }
                             .padding(.vertical, 2)
-                            Button("+5 Homework Tokens") {
-                                Task {
-                                    if let res = try? await store.authority.tokens.adjustTokensByParent(
-                                        parentContext: parentContext,
-                                        childId: child.id,
-                                        direction: .credit,
-                                        amount: 5,
-                                        note: "Parent homework/bonus award",
-                                        operationId: IosAuthorityFactory.shared.doNewOperationId()
-                                    ) {
-                                        switch unwrap(res) {
-                                        case .success(let tx):
-                                            feedback = "Credited +5 tokens to \(child.displayName) (Available: \(tx.availableAfter))"
-                                            await refreshAll()
-                                        case .failure(let err):
-                                            feedback = err.message
+                            let activeGate = childWorldsGateMap[child.id] ?? 3
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("Worlds Required to Level Up:")
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundStyle(.secondary)
+                                HStack(spacing: 6) {
+                                    ForEach([3, 4, 5], id: \.self) { count in
+                                        let isOn = activeGate == count
+                                        Button {
+                                            let res = store.authority.family.setRequiredWorldsPerLevel(
+                                                parentContext: parentContext,
+                                                childId: child.id,
+                                                requiredWorlds: Int32(count)
+                                            )
+                                            switch unwrap(res) {
+                                            case .success(let saved):
+                                                childWorldsGateMap[child.id] = Int(truncating: saved)
+                                                feedback = "Set \(child.displayName)'s level-up gate to \(saved) worlds."
+                                                Task { await refreshAll() }
+                                            case .failure(let err):
+                                                feedback = err.message
+                                            }
+                                        } label: {
+                                            Text(count == 5 ? "All 5" : "\(count) Worlds")
+                                                .font(.caption2.weight(.heavy))
+                                                .padding(.horizontal, 10)
+                                                .padding(.vertical, 5)
+                                                .background(isOn ? Color.teal : Color(.secondarySystemBackground))
+                                                .foregroundStyle(isOn ? .white : .primary)
+                                                .clipShape(Capsule())
                                         }
+                                        .buttonStyle(.plain)
                                     }
                                 }
                             }
-                            .buttonStyle(.borderedProminent)
-                            .tint(.orange)
+                            .padding(.vertical, 2)
+                                Button("+5 Homework Tokens") {
+                                    Task {
+                                        if let res = try? await store.authority.tokens.adjustTokensByParent(
+                                            parentContext: parentContext,
+                                            childId: child.id,
+                                            direction: .credit,
+                                            amount: 5,
+                                            note: "Parent homework/bonus award",
+                                            operationId: IosAuthorityFactory.shared.doNewOperationId()
+                                        ) {
+                                            switch unwrap(res) {
+                                            case .success(let tx):
+                                                feedback = "Credited +5 tokens to \(child.displayName) (Available: \(tx.availableAfter))"
+                                                await refreshAll()
+                                            case .failure(let err):
+                                                feedback = err.message
+                                            }
+                                        }
+                                    }
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(.orange)
+
+                                dailyLimitSelector(child: child)
+                                playHoursSelector(child: child)
+
+                                HStack(spacing: 8) {
+                                    Button("Edit Profile") {
+                                        editingChild = child
+                                        editChildName = child.displayName
+                                        editChildGrade = child.gradeLevel
+                                        editChildAgeGroup = child.ageGroup == .explorer46 ? .builder67 : child.ageGroup
+                                    }
+                                    .font(.caption.weight(.bold))
+                                    .buttonStyle(.bordered)
+
+                                    if store.children.count > 1 {
+                                        Button("Archive", role: .destructive) {
+                                            let res = store.authority.family.archiveChildProfileByParent(
+                                                parentContext: parentContext,
+                                                childId: child.id
+                                            )
+                                            switch unwrap(res) {
+                                            case .success:
+                                                feedback = "Archived \(child.displayName)."
+                                                Task { await refreshAll() }
+                                            case .failure(let err):
+                                                feedback = err.message
+                                            }
+                                        }
+                                        .font(.caption.weight(.bold))
+                                        .buttonStyle(.bordered)
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+            }
+            .sheet(item: Binding(
+                get: { editingChild.map { IdentifiableChildBox(child: $0) } },
+                set: { if $0 == nil { editingChild = nil } }
+            )) { box in
+                NavigationStack {
+                    Form {
+                        Section("Edit Child Profile") {
+                            TextField("Child Name", text: $editChildName)
+                            TextField("Grade Level", text: $editChildGrade)
+                            Picker("Age Group", selection: $editChildAgeGroup) {
+                                Text("Builder (Ages 6–7)").tag(AgeGroup.builder67)
+                                Text("Adventurer (Ages 8–9)").tag(AgeGroup.adventurer79)
+                                Text("Pioneer (Ages 10–11)").tag(AgeGroup.pioneer1011)
+                                Text("Champion (Ages 12–13)").tag(AgeGroup.champion1013)
+                            }
                         }
                     }
-                    .padding(.vertical, 4)
+                    .navigationTitle("Edit \(box.child.displayName)")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { editingChild = nil }
+                        }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Save") {
+                                let res = store.authority.family.updateChildProfileByParent(
+                                    parentContext: parentContext,
+                                    childId: box.child.id,
+                                    displayName: editChildName,
+                                    ageGroup: editChildAgeGroup,
+                                    gradeLevel: editChildGrade
+                                )
+                                switch unwrap(res) {
+                                case .success(let saved):
+                                    feedback = "Updated profile for \(saved.displayName) (\(saved.ageGroup.name))."
+                                    editingChild = nil
+                                    Task { await refreshAll() }
+                                case .failure(let err):
+                                    feedback = err.message
+                                }
+                            }
+                            .disabled(editChildName.trimmingCharacters(in: .whitespaces).isEmpty)
+                        }
+                    }
                 }
             }
         }
+
+    private func dailyLimitSelector(child: ChildSummary) -> some View {
+        let currentDaily = childDailyLimitMap[child.id] ?? 60
+        let limits: [Int64] = [30, 60, 90, 120]
+        return VStack(alignment: .leading, spacing: 5) {
+            Text("Max Daily Play Time Limit:")
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                ForEach(limits, id: \.self) { limit in
+                    let isOn = currentDaily == limit
+                    Button("\(limit)m") {
+                        Task {
+                            let maxSess: Int64 = min(limit, 60)
+                            let weekly: Int64 = limit * 5
+                            if let res = try? await store.authority.playControl.updateParentalPolicy(
+                                parentContext: parentContext,
+                                childId: child.id,
+                                lockByDefault: true,
+                                requireApproval: true,
+                                minSessionMinutes: 10,
+                                maxSessionMinutes: maxSess,
+                                maxDailyMinutes: limit,
+                                maxWeeklyMinutes: weekly,
+                                grantWindowMinutes: 120
+                            ) {
+                                switch unwrap(res) {
+                                case .success:
+                                    childDailyLimitMap[child.id] = limit
+                                    feedback = "Set \(child.displayName)'s daily play limit to \(limit) min/day."
+                                case .failure(let err):
+                                    feedback = err.message
+                                }
+                            }
+                        }
+                    }
+                    .font(.caption2.weight(.heavy))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(isOn ? Color.blue : Color(.secondarySystemBackground))
+                    .foregroundStyle(isOn ? .white : .primary)
+                    .clipShape(Capsule())
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func playHoursSelector(child: ChildSummary) -> some View {
+        let schedMode = childScheduleModeMap[child.id] ?? "ANYTIME"
+        let presets: [(code: String, label: String)] = [
+            ("ANYTIME", "Anytime"),
+            ("3TO8", "3–8 PM"),
+            ("4TO7", "4–7 PM")
+        ]
+        return VStack(alignment: .leading, spacing: 5) {
+            Text("Allowed Play Hours:")
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                ForEach(presets, id: \.code) { preset in
+                    let isOn = schedMode == preset.code
+                    Button(preset.label) {
+                        Task {
+                            let windows: [PolicyScheduleWindow]
+                            if preset.code == "3TO8" {
+                                windows = (0...6).map { PolicyScheduleWindow(dayOfWeek: Int32($0), startLocal: "15:00", endLocal: "20:00") }
+                            } else if preset.code == "4TO7" {
+                                windows = (0...6).map { PolicyScheduleWindow(dayOfWeek: Int32($0), startLocal: "16:00", endLocal: "19:00") }
+                            } else {
+                                windows = []
+                            }
+                            if let res = try? await store.authority.playControl.setGamingSchedules(
+                                parentContext: parentContext,
+                                childId: child.id,
+                                windows: windows
+                            ) {
+                                switch unwrap(res) {
+                                case .success:
+                                    childScheduleModeMap[child.id] = preset.code
+                                    feedback = "Updated \(child.displayName)'s allowed play hours to \(preset.label)."
+                                case .failure(let err):
+                                    feedback = err.message
+                                }
+                            }
+                        }
+                    }
+                    .font(.caption2.weight(.heavy))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(isOn ? Color.purple : Color(.secondarySystemBackground))
+                    .foregroundStyle(isOn ? .white : .primary)
+                    .clipShape(Capsule())
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(.vertical, 2)
     }
 
     private func toggleNewChildDifficulty(_ diff: Difficulty) {
@@ -1257,7 +1827,7 @@ private struct IosParentDashboardView: View {
 
     private var approvalsTab: some View {
         Form {
-            Section("Create Family Reward (Redeemable in MVP)") {
+            Section("Create Family Reward") {
                 TextField("Reward Title (e.g. Ice Cream Trip)", text: $newRewardTitle)
                 TextField("Token Cost", text: $newRewardCost)
                     .keyboardType(.numberPad)
@@ -1378,6 +1948,7 @@ private struct IosChildFiveTabShellView: View {
     @State private var allowedDifficulties: [Difficulty] = [.easy, .medium, .hard]
     @State private var activeSession: GameSessionView? = nil
     @State private var activeCourse: CourseListItemView? = nil
+    @State private var activeInteractiveGame: InteractiveMiniGameKind? = nil
 
     @State private var wallet: WalletSummary?
     @State private var transactions: [TokenTransactionRecord] = []
@@ -1400,6 +1971,11 @@ private struct IosChildFiveTabShellView: View {
     @State private var avatarId: String
     @State private var audioEnabled: Bool
     @State private var statusMessage: String?
+    @State private var rewardAlertTitle: String?
+    @State private var rewardAlertMessage: String?
+    @State private var isRedeemingTierId: String? = nil
+    @State private var activeUnlockStatus: IosTemporaryUnlockStatus = AppleScreenTimePlayControlAdapter.shared.temporaryUnlockStatus()
+    private let childPlayTimer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     init(store: SkillQuestAppStore, childContext: ChildContext, initialChild: ChildSummary) {
         self.store = store
@@ -1481,6 +2057,17 @@ private struct IosChildFiveTabShellView: View {
                 Task { await refreshChildState() }
             }
             .id(session.sessionId)
+        } else if let interactiveKind = activeInteractiveGame {
+            IosInteractiveGameHostView(
+                authority: store.authority,
+                childContext: childContext,
+                kind: interactiveKind,
+                allowedDifficulties: allowedDifficulties,
+                audioEnabled: audioEnabled
+            ) {
+                activeInteractiveGame = nil
+                Task { await refreshChildState() }
+            }
         } else if let course = activeCourse {
             IosCourseRunnerView(
                 authority: store.authority,
@@ -1522,6 +2109,14 @@ private struct IosChildFiveTabShellView: View {
                 IosConfettiOverlayView(triggerId: celebrationBurstId)
                     .ignoresSafeArea()
             }
+            .alert(rewardAlertTitle ?? "Rewards", isPresented: Binding(
+                get: { rewardAlertMessage != nil },
+                set: { if !$0 { rewardAlertMessage = nil; rewardAlertTitle = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(rewardAlertMessage ?? "")
+            }
         }
     }
 
@@ -1530,6 +2125,29 @@ private struct IosChildFiveTabShellView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 headerCard
+                if activeUnlockStatus.isActive {
+                    let mins = activeUnlockStatus.remainingSeconds / 60
+                    let secs = activeUnlockStatus.remainingSeconds % 60
+                    HStack(spacing: 10) {
+                        Text("🔓")
+                            .font(.title2)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(String(format: "Play Time Active · %02d:%02d left", mins, secs))
+                                .font(.subheadline.monospacedDigit().weight(.heavy))
+                                .foregroundStyle(.white)
+                            if let exp = activeUnlockStatus.expiresAt {
+                                Text("Apps will automatically re-lock at \(exp.formatted(date: .omitted, time: .shortened))")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.white.opacity(0.9))
+                            }
+                        }
+                        Spacer()
+                    }
+                    .padding(14)
+                    .background(LinearGradient(colors: [.green, .teal], startPoint: .leading, endPoint: .trailing))
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .shadow(color: .green.opacity(0.28), radius: 6, y: 3)
+                }
                 if let msg = statusMessage {
                     HStack(spacing: 8) {
                         Image(systemName: "sparkles")
@@ -1547,6 +2165,9 @@ private struct IosChildFiveTabShellView: View {
             .padding(16)
         }
         .background(Color(argbHex: palette.backgroundHex).ignoresSafeArea())
+        .onReceive(childPlayTimer) { _ in
+            activeUnlockStatus = AppleScreenTimePlayControlAdapter.shared.temporaryUnlockStatus()
+        }
     }
 
     // Vibrant Gradient Adventure Status Card
@@ -1559,18 +2180,30 @@ private struct IosChildFiveTabShellView: View {
                     Text(initialChild.displayName)
                         .font(.title3.weight(.heavy))
                         .foregroundStyle(.white)
-                    Text("\(mascot?.stageTitle ?? av.label) · Lv.\(progress?.gameLevel ?? initialChild.gameLevel)")
+                    let currentLvl = progress?.gameLevel ?? initialChild.gameLevel
+                    Text("\(mascot?.stageTitle ?? av.label) · \(currentLvl == 0 ? "Starter" : "Lv.\(currentLvl)")")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.white.opacity(0.92))
-                    if let badgeLabel = equippedCosmetics?.titleBadgeLabel,
-                       let badgeEmoji = equippedCosmetics?.titleBadgeEmoji {
-                        Text("\(badgeEmoji) \(badgeLabel)")
-                            .font(.caption2.weight(.heavy))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 3)
-                            .background(.white.opacity(0.22))
-                            .clipShape(Capsule())
+                    HStack(spacing: 6) {
+                        if let streak = progress?.streakDays, streak > 0 {
+                            Text("🔥 \(streak)-Day Streak")
+                                .font(.caption2.weight(.black))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 3)
+                                .background(Color.orange.opacity(0.85))
+                                .clipShape(Capsule())
+                        }
+                        if let badgeLabel = equippedCosmetics?.titleBadgeLabel,
+                           let badgeEmoji = equippedCosmetics?.titleBadgeEmoji {
+                            Text("\(badgeEmoji) \(badgeLabel)")
+                                .font(.caption2.weight(.heavy))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 3)
+                                .background(.white.opacity(0.22))
+                                .clipShape(Capsule())
+                        }
                     }
                 }
                 Spacer()
@@ -1584,26 +2217,62 @@ private struct IosChildFiveTabShellView: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
+                let currentLvl = progress?.gameLevel ?? initialChild.gameLevel
+                let lifetimeTokens = progress?.lifetimeEarnedTokens ?? 0
+                let tokensPerLevel = max(progress?.tokensPerLevel ?? 50, 1)
+                let tokensInto = progress?.tokensIntoCurrentLevel ?? 0
+                let tokensRemaining = progress?.tokensRemainingForNextLevel ?? 50
                 HStack {
-                    Text("Adventure XP: \(progress?.gameXp ?? 0)")
+                    Text("Lifetime Tokens: \(lifetimeTokens) 🪙")
                         .font(.caption2.weight(.bold))
-                        .foregroundStyle(.white.opacity(0.9))
+                        .foregroundStyle(.white.opacity(0.92))
                     Spacer()
-                    Text("\(progress?.xpForNextGameLevel ?? 100) XP to Lv.\((progress?.gameLevel ?? 1) + 1)")
+                    Text(tokensRemaining == 0 ? "Tokens ready for Lv.\(currentLvl + 1)!" : "\(tokensRemaining) tokens to Lv.\(currentLvl + 1)")
                         .font(.caption2.weight(.bold))
-                        .foregroundStyle(.white.opacity(0.9))
+                        .foregroundStyle(.white.opacity(0.92))
                 }
-                let xpProgress = Double((progress?.gameXp ?? 0) % 100) / 100.0
+                let tokenProgress = min(max(Double(tokensInto) / Double(tokensPerLevel), 0.0), 1.0)
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Capsule().fill(.white.opacity(0.28))
                         Capsule()
                             .fill(LinearGradient(colors: [.yellow, .mint], startPoint: .leading, endPoint: .trailing))
-                            .frame(width: max(12, geo.size.width * xpProgress))
+                            .frame(width: max(12, geo.size.width * tokenProgress))
                     }
                 }
                 .frame(height: 10)
+
+                if let worldStatuses = progress?.worldExplorerStatuses, !worldStatuses.isEmpty {
+                    let completed = progress?.completedWorldsForNextLevel ?? 0
+                    let required = progress?.requiredWorldsForNextLevel ?? 3
+                    HStack(spacing: 6) {
+                        Text("Worlds (\(completed)/\(required)):")
+                            .font(.caption2.weight(.heavy))
+                            .foregroundStyle(.white.opacity(0.92))
+                        ForEach(worldStatuses, id: \.worldId) { ws in
+                            HStack(spacing: 2) {
+                                Text(worldShortEmoji(slug: ws.worldSlug))
+                                Text(ws.completedForCurrentLevel ? "✓" : "○")
+                                    .font(.caption2.weight(.black))
+                            }
+                            .font(.caption2)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(ws.completedForCurrentLevel ? Color.green.opacity(0.65) : Color.white.opacity(0.18))
+                            .clipShape(Capsule())
+                        }
+                        Spacer()
+                    }
+                    .padding(.top, 2)
+                }
+
+                if let blocker = progress?.levelUpBlockerNote {
+                    Text("🧭 \(blocker)")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.yellow)
+                }
             }
         }
         .padding(18)
@@ -1616,7 +2285,7 @@ private struct IosChildFiveTabShellView: View {
     @ViewBuilder
     private var homeContent: some View {
         if let m = mascot {
-            sectionCard("🐾 Mascot Companion · Stage \(m.stageNumber)/\(m.totalStages)") {
+            sectionCard("🐾 Mascot Companion · \(m.stageNumber == 0 ? "Starter" : "Stage \(m.stageNumber)/\(m.totalStages)")") {
                 HStack(spacing: 14) {
                     ZStack {
                         RoundedRectangle(cornerRadius: 16)
@@ -1631,8 +2300,8 @@ private struct IosChildFiveTabShellView: View {
                                 .font(.headline.weight(.heavy))
                                 .foregroundStyle(Color(argbHex: palette.textPrimaryHex))
                             Spacer()
-                            if let nextXp = m.nextStageXp {
-                                Text("\(m.xpRemainingForNextStage) XP to evolve")
+                            if m.nextStageTokens != nil {
+                                Text("\(m.tokensRemainingForNextStage) 🪙 to evolve")
                                     .font(.caption2.weight(.bold))
                                     .foregroundStyle(.purple)
                             } else {
@@ -1703,6 +2372,54 @@ private struct IosChildFiveTabShellView: View {
                 .padding(12)
                 .background(Color(argbHex: palette.backgroundHex))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+        }
+
+        sectionCard("🎮 Interactive Mini-Games Arcade") {
+            Text("Hands-on games that earn real tokens & unlock your 5-world level checklist!")
+                .font(.caption)
+                .foregroundStyle(Color(argbHex: palette.textSecondaryHex))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(InteractiveMiniGameKind.allCases) { kind in
+                        let hasBonus = progress?.worldExplorerStatuses.first(where: { $0.worldSlug == kind.worldSlug })?.hasFreshDailyBonus == true
+                        Button {
+                            feel.playTap()
+                            activeInteractiveGame = kind
+                        } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Text(kind.emoji)
+                                        .font(.title)
+                                    Spacer()
+                                    if hasBonus {
+                                        Text("🔥 +2")
+                                            .font(.caption2.weight(.black))
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 7)
+                                            .padding(.vertical, 3)
+                                            .background(.white.opacity(0.25))
+                                            .clipShape(Capsule())
+                                    }
+                                }
+                                Text(kind.title)
+                                    .font(.subheadline.weight(.heavy))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(2)
+                                Text(kind.worldBadge)
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundStyle(.white.opacity(0.85))
+                            }
+                            .padding(14)
+                            .frame(width: 162, height: 118, alignment: .topLeading)
+                            .background(LinearGradient(colors: kind.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                            .clipShape(RoundedRectangle(cornerRadius: 18))
+                            .shadow(color: kind.colors[0].opacity(0.28), radius: 6, y: 3)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.vertical, 2)
             }
         }
 
@@ -1798,7 +2515,8 @@ private struct IosChildFiveTabShellView: View {
             HStack(spacing: 10) {
                 worldFilterChip(title: "All Worlds", icon: "globe.americas.fill", slug: nil, colors: [.indigo, .blue])
                 ForEach(worlds, id: \.id) { w in
-                    worldFilterChip(title: w.name, icon: worldIcon(slug: w.slug), slug: w.slug, colors: worldColors(slug: w.slug))
+                    let hasBonus = progress?.worldExplorerStatuses.first(where: { $0.worldSlug == w.slug })?.hasFreshDailyBonus == true
+                    worldFilterChip(title: hasBonus ? "\(w.name) 🔥" : w.name, icon: worldIcon(slug: w.slug), slug: w.slug, colors: worldColors(slug: w.slug))
                 }
             }
             .padding(.vertical, 2)
@@ -1822,68 +2540,169 @@ private struct IosChildFiveTabShellView: View {
             .padding(.vertical, 2)
         }
 
+        let matchingMiniGames = InteractiveMiniGameKind.allCases.filter { kind in
+            selectedWorldSlug == nil || kind.worldSlug == selectedWorldSlug
+        }
+        let todayPrefix = ISO8601DateFormatter().string(from: Date()).prefix(10)
+        let adaptiveCardColumns = [GridItem(.adaptive(minimum: 320), spacing: 14)]
+        if !matchingMiniGames.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("🎮 Hands-On Interactive Mini-Games")
+                    .font(.headline.weight(.heavy))
+                    .foregroundStyle(Color(argbHex: palette.textPrimaryHex))
+                LazyVGrid(columns: adaptiveCardColumns, spacing: 14) {
+                    ForEach(matchingMiniGames) { kind in
+                        let worldStatus = progress?.worldExplorerStatuses.first(where: { $0.worldSlug == kind.worldSlug })
+                        let hasBonus = worldStatus?.hasFreshDailyBonus == true
+                        let playedToday = gameHistory.contains { h in
+                            h.sessionId.hasPrefix("interactive-\(kind.rawValue)-") && h.completedAt.hasPrefix(todayPrefix)
+                        }
+                        VStack(alignment: .leading, spacing: 0) {
+                            HStack(spacing: 10) {
+                                Text(kind.emoji)
+                                    .font(.title3)
+                                Text("INTERACTIVE · \(kind.worldBadge)")
+                                    .font(.caption.weight(.heavy))
+                                    .tracking(0.6)
+                                    .foregroundStyle(.white)
+                                Spacer()
+                                if playedToday {
+                                    Text("✓ Played Today")
+                                        .font(.caption2.weight(.black))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 3)
+                                        .background(Color.green.opacity(0.72))
+                                        .clipShape(Capsule())
+                                } else if hasBonus {
+                                    Text("🔥 +2 Daily Bonus")
+                                        .font(.caption2.weight(.black))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 3)
+                                        .background(.white.opacity(0.24))
+                                        .clipShape(Capsule())
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            .background(LinearGradient(colors: kind.colors, startPoint: .leading, endPoint: .trailing))
+
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack(alignment: .top) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(kind.title)
+                                            .font(.title3.weight(.heavy))
+                                            .foregroundStyle(Color(argbHex: palette.textPrimaryHex))
+                                        Text(kind.subtitle)
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(Color(argbHex: palette.textSecondaryHex))
+                                    }
+                                    Spacer()
+                                    TokenPillBadge(amount: hasBonus ? 8 : 6, prefix: "+", compact: true)
+                                }
+                                Spacer(minLength: 4)
+                                Button {
+                                    feel.playTap()
+                                    activeInteractiveGame = kind
+                                } label: {
+                                    HStack {
+                                        Image(systemName: "gamecontroller.fill")
+                                        Text("Play Interactive Game")
+                                            .font(.headline.weight(.bold))
+                                    }
+                                    .foregroundStyle(.white)
+                                    .frame(maxWidth: .infinity, minHeight: max(CGFloat(palette.minTouchTargetDp), 50))
+                                    .background(LinearGradient(colors: kind.colors, startPoint: .leading, endPoint: .trailing))
+                                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .padding(16)
+                            .frame(maxHeight: .infinity, alignment: .top)
+                            .background(Color(argbHex: palette.surfaceHex))
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: CGFloat(palette.cornerRadiusDp)))
+                        .shadow(color: .black.opacity(0.08), radius: 8, y: 4)
+                    }
+                }
+            }
+        }
+
         let displayedGames = games.filter { g in
             selectedDifficultyFilter == nil || g.difficulty == selectedDifficultyFilter
         }
 
-        ForEach(displayedGames, id: \.gameId) { g in
-            let wColors = worldColors(slug: g.worldSlug)
-            VStack(alignment: .leading, spacing: 0) {
-                // Colorful World Accent Banner
-                HStack(spacing: 10) {
-                    Image(systemName: worldIcon(slug: g.worldSlug))
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                    Text(g.worldName.uppercased())
-                        .font(.caption.weight(.heavy))
-                        .tracking(0.6)
-                        .foregroundStyle(.white)
-                    Spacer()
-                    DifficultyPill(difficulty: g.difficulty)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .background(LinearGradient(colors: wColors, startPoint: .leading, endPoint: .trailing))
-
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(g.title)
-                                .font(.title3.weight(.heavy))
-                                .foregroundStyle(Color(argbHex: palette.textPrimaryHex))
-                            Text("\(g.primarySkillName) · \(g.questionCount)/run (\(g.questionBankSize) Qs)")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(Color(argbHex: palette.textSecondaryHex))
-                        }
+        LazyVGrid(columns: adaptiveCardColumns, spacing: 14) {
+            ForEach(displayedGames, id: \.gameId) { g in
+                let wColors = worldColors(slug: g.worldSlug)
+                VStack(alignment: .leading, spacing: 0) {
+                    // Colorful World Accent Banner
+                    HStack(spacing: 10) {
+                        Image(systemName: worldIcon(slug: g.worldSlug))
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                        Text(g.worldName.uppercased())
+                            .font(.caption.weight(.heavy))
+                            .tracking(0.6)
+                            .foregroundStyle(.white)
                         Spacer()
-                        TokenPillBadge(amount: g.rewardTokens, prefix: "+", compact: true)
+                        DifficultyPill(difficulty: g.difficulty)
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(LinearGradient(colors: wColors, startPoint: .leading, endPoint: .trailing))
 
-                    Text(g.instructions)
-                        .font(.subheadline)
-                        .foregroundStyle(Color(argbHex: palette.textPrimaryHex))
-
-                    Button {
-                        launchGame(g.gameId)
-                    } label: {
-                        HStack {
-                            Image(systemName: "play.fill")
-                            Text("Start Quest")
-                                .font(.headline.weight(.bold))
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(alignment: .top) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(g.title)
+                                    .font(.title3.weight(.heavy))
+                                    .foregroundStyle(Color(argbHex: palette.textPrimaryHex))
+                                Text("\(g.primarySkillName) · \(g.questionCount)/run (\(g.questionBankSize) Qs)")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Color(argbHex: palette.textSecondaryHex))
+                            }
+                            Spacer()
+                            VStack(alignment: .trailing, spacing: 4) {
+                                TokenPillBadge(amount: g.effectiveRewardTokens, prefix: "+", compact: true)
+                                if let note = g.rewardStatusNote {
+                                    Text(note)
+                                        .font(.caption2.weight(.heavy))
+                                        .foregroundStyle(g.isSoftBraked ? .orange : .green)
+                                        .multilineTextAlignment(.trailing)
+                                }
+                            }
                         }
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: max(CGFloat(palette.minTouchTargetDp), 50))
-                        .background(LinearGradient(colors: wColors, startPoint: .leading, endPoint: .trailing))
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                        .shadow(color: wColors[0].opacity(0.32), radius: 6, y: 3)
+
+                        Text(g.instructions)
+                            .font(.subheadline)
+                            .foregroundStyle(Color(argbHex: palette.textPrimaryHex))
+
+                        Spacer(minLength: 4)
+                        Button {
+                            launchGame(g.gameId)
+                        } label: {
+                            HStack {
+                                Image(systemName: "play.fill")
+                                Text("Start Quest")
+                                    .font(.headline.weight(.bold))
+                            }
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, minHeight: max(CGFloat(palette.minTouchTargetDp), 50))
+                            .background(LinearGradient(colors: wColors, startPoint: .leading, endPoint: .trailing))
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                            .shadow(color: wColors[0].opacity(0.32), radius: 6, y: 3)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                    .padding(16)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .background(Color(argbHex: palette.surfaceHex))
                 }
-                .padding(16)
-                .background(Color(argbHex: palette.surfaceHex))
+                .clipShape(RoundedRectangle(cornerRadius: CGFloat(palette.cornerRadiusDp)))
+                .shadow(color: .black.opacity(0.08), radius: 8, y: 4)
             }
-            .clipShape(RoundedRectangle(cornerRadius: CGFloat(palette.cornerRadiusDp)))
-            .shadow(color: .black.opacity(0.08), radius: 8, y: 4)
         }
 
         if !courses.isEmpty {
@@ -1980,16 +2799,58 @@ private struct IosChildFiveTabShellView: View {
         .buttonStyle(.plain)
     }
 
+    private func worldShortEmoji(slug: String) -> String {
+        switch slug {
+        case "math-kingdom": return "🔢"
+        case "word-explorer": return "📖"
+        case "science-galaxy": return "🔬"
+        case "logic-universe": return "🧩"
+        case "brain-teaser-arena": return "🧠"
+        default: return "⭐"
+        }
+    }
+
     // MARK: Tab 2 — My Progress
     @ViewBuilder
     private var progressContent: some View {
-        sectionCard("⚔️ Adventure World Progress") {
-            Text("Game Level \(progress?.gameLevel ?? 1) · \(progress?.gameXp ?? 0) Total XP · \(progress?.xpForNextGameLevel ?? 100) XP to next level")
+        sectionCard("⚔️ Adventure Level & World Balance") {
+            let lvl = progress?.gameLevel ?? 0
+            let lvlLabel = lvl == 0 ? "Starter" : "Level \(lvl)"
+            Text("\(lvlLabel) · \(progress?.lifetimeEarnedTokens ?? 0) Lifetime Tokens · \(progress?.tokensRemainingForNextLevel ?? 50) tokens to Level \(lvl + 1)")
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(Color(argbHex: palette.secondaryHex))
-            Text("Adventure XP celebrates exploration and never substitutes for Academic Skill Mastery.")
+            Text("Level up every 50 lifetime tokens by exploring at least \(progress?.requiredWorldsForNextLevel ?? 3) different worlds. Spending tokens on rewards never reduces your level!")
                 .font(.caption)
                 .foregroundStyle(Color(argbHex: palette.textSecondaryHex))
+            if let statuses = progress?.worldExplorerStatuses, !statuses.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(statuses, id: \.worldId) { ws in
+                        HStack(spacing: 8) {
+                            Text(worldShortEmoji(slug: ws.worldSlug))
+                            Text(ws.worldName)
+                                .font(.caption.weight(.bold))
+                            Spacer()
+                            if ws.hasFreshDailyBonus {
+                                Text("🔥 +2 Daily Bonus")
+                                    .font(.caption2.weight(.heavy))
+                                    .foregroundStyle(.orange)
+                            } else if ws.isSoftBraked {
+                                Text("Resting (1 🪙)")
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            Text(ws.completedForCurrentLevel ? "✓ Explored" : "Needed")
+                                .font(.caption2.weight(.heavy))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background((ws.completedForCurrentLevel ? Color.green : Color.indigo).opacity(0.16))
+                                .foregroundStyle(ws.completedForCurrentLevel ? .green : .indigo)
+                                .clipShape(Capsule())
+                        }
+                    }
+                }
+                .padding(.top, 4)
+            }
         }
 
         sectionCard("🌳 Academic Skill Tree") {
@@ -2097,21 +2958,38 @@ private struct IosChildFiveTabShellView: View {
                             .buttonStyle(.plain)
                         } else {
                             Button {
+                                guard item.canAfford else {
+                                    feel.playWrong()
+                                    let need = max(1, item.tokenCost - (wallet?.availableBalance ?? 0))
+                                    rewardAlertTitle = "Not Enough Tokens Yet"
+                                    rewardAlertMessage = "You need \(need) more tokens to unlock \(item.emoji) \(item.title). Complete a quest or interactive mini-game!"
+                                    return
+                                }
+                                feel.playTap()
                                 Task {
-                                    if let res = try? await store.authority.cosmetics.unlockCosmeticItem(
-                                        childContext: childContext,
-                                        itemId: item.itemId
-                                    ) {
+                                    do {
+                                        let res = try await store.authority.cosmetics.unlockCosmeticItem(
+                                            childContext: childContext,
+                                            itemId: item.itemId
+                                        )
                                         switch unwrap(res) {
                                         case .success(let unlocked):
                                             feel.playUnlock()
                                             celebrationBurstId += 1
                                             statusMessage = "Unlocked & equipped \(unlocked.emoji) \(unlocked.title)!"
+                                            rewardAlertTitle = "🎉 Unlocked!"
+                                            rewardAlertMessage = "\(unlocked.emoji) \(unlocked.title) is now equipped on your profile!"
                                             await refreshChildState()
                                         case .failure(let err):
                                             feel.playWrong()
                                             statusMessage = err.message
+                                            rewardAlertTitle = "Could Not Unlock"
+                                            rewardAlertMessage = err.message
                                         }
+                                    } catch {
+                                        feel.playWrong()
+                                        rewardAlertTitle = "Could Not Unlock"
+                                        rewardAlertMessage = error.localizedDescription
                                     }
                                 }
                             } label: {
@@ -2128,7 +3006,6 @@ private struct IosChildFiveTabShellView: View {
                                     .clipShape(Capsule())
                             }
                             .buttonStyle(.plain)
-                            .disabled(!item.canAfford)
                         }
                     }
                     .padding(12)
@@ -2156,7 +3033,7 @@ private struct IosChildFiveTabShellView: View {
                 ForEach(visibleRewards, id: \.priceTierId) { item in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text(item.title)
+                            Text(item.durationMinutes != nil ? "\(item.title) · \(item.durationMinutes!.int64Value) min" : item.title)
                                 .font(.subheadline.weight(.bold))
                                 .foregroundStyle(Color(argbHex: palette.textPrimaryHex))
                             Spacer()
@@ -2166,25 +3043,43 @@ private struct IosChildFiveTabShellView: View {
                             .font(.caption)
                             .foregroundStyle(item.availability == .available ? Color(argbHex: palette.successHex) : Color(argbHex: palette.dangerHex))
                         if item.availability == .available {
+                            let isBusy = isRedeemingTierId == item.priceTierId
                             Button {
+                                guard !isBusy else { return }
+                                feel.playTap()
+                                isRedeemingTierId = item.priceTierId
                                 Task {
-                                    if let res = try? await store.authority.rewards.requestRewardRedemption(
-                                        childContext: childContext,
-                                        rewardId: item.rewardId,
-                                        priceTierId: item.priceTierId,
-                                        operationId: IosAuthorityFactory.shared.doNewOperationId()
-                                    ) {
+                                    defer { isRedeemingTierId = nil }
+                                    do {
+                                        let res = try await store.authority.rewards.requestRewardRedemption(
+                                            childContext: childContext,
+                                            rewardId: item.rewardId,
+                                            priceTierId: item.priceTierId,
+                                            operationId: IosAuthorityFactory.shared.doNewOperationId()
+                                        )
                                         switch unwrap(res) {
                                         case .success(let req):
+                                            feel.playUnlock()
+                                            celebrationBurstId += 1
                                             statusMessage = "Requested '\(req.rewardTitle)' — \(req.tokenCost) tokens reserved!"
+                                            rewardAlertTitle = "🎟️ Reward Requested!"
+                                            rewardAlertMessage = "Requested '\(req.rewardTitle)' (\(req.tokenCost) tokens reserved). Ask a parent to approve it in Parent Mode → Approvals!"
                                             await refreshChildState()
                                         case .failure(let err):
+                                            feel.playWrong()
                                             statusMessage = err.message
+                                            rewardAlertTitle = "Cannot Request Reward"
+                                            rewardAlertMessage = err.message
                                         }
+                                    } catch {
+                                        feel.playWrong()
+                                        statusMessage = error.localizedDescription
+                                        rewardAlertTitle = "Cannot Request Reward"
+                                        rewardAlertMessage = error.localizedDescription
                                     }
                                 }
                             } label: {
-                                Text("Request Reward (\(item.tokenCost) Tokens)")
+                                Text(isBusy ? "Requesting…" : "Redeem / Request (\(item.tokenCost) Tokens)")
                                     .font(.subheadline.weight(.bold))
                                     .foregroundStyle(.white)
                                     .frame(maxWidth: .infinity)
@@ -2193,6 +3088,7 @@ private struct IosChildFiveTabShellView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 10))
                             }
                             .buttonStyle(.plain)
+                            .disabled(isBusy)
                         }
                     }
                     .padding(12)
@@ -2217,23 +3113,65 @@ private struct IosChildFiveTabShellView: View {
                         Spacer()
                         if req.status == "PENDING_APPROVAL" {
                             Button("Cancel") {
+                                feel.playTap()
                                 Task {
-                                    if let res = try? await store.authority.rewards.cancelPendingRedemptionByChild(
-                                        childContext: childContext,
-                                        requestId: req.requestId,
-                                        operationId: IosAuthorityFactory.shared.doNewOperationId()
-                                    ) {
+                                    do {
+                                        let res = try await store.authority.rewards.cancelPendingRedemptionByChild(
+                                            childContext: childContext,
+                                            requestId: req.requestId,
+                                            operationId: IosAuthorityFactory.shared.doNewOperationId()
+                                        )
                                         switch unwrap(res) {
                                         case .success(let cancelled):
                                             statusMessage = "Cancelled request & refunded \(cancelled.tokenCost) tokens."
+                                            rewardAlertTitle = "Request Cancelled"
+                                            rewardAlertMessage = "Refunded \(cancelled.tokenCost) tokens back to your wallet."
                                             await refreshChildState()
                                         case .failure(let err):
-                                            statusMessage = err.message
+                                            feel.playWrong()
+                                            rewardAlertTitle = "Could Not Cancel"
+                                            rewardAlertMessage = err.message
                                         }
+                                    } catch {
+                                        feel.playWrong()
+                                        rewardAlertTitle = "Could Not Cancel"
+                                        rewardAlertMessage = error.localizedDescription
                                     }
                                 }
                             }
                             .buttonStyle(.bordered)
+                        } else if req.status == "APPROVED" && req.rewardType == "APP_TIME" {
+                            Button("▶ Start Play Time") {
+                                feel.playTap()
+                                Task {
+                                    do {
+                                        let res = try await store.authority.playControl.startAppTimeSession(
+                                            childContext: childContext,
+                                            requestId: req.requestId,
+                                            operationId: IosAuthorityFactory.shared.doNewOperationId()
+                                        )
+                                        switch unwrap(res) {
+                                        case .success(let sess):
+                                            feel.playUnlock()
+                                            celebrationBurstId += 1
+                                            statusMessage = "🔓 Unlocked '\(sess.appName)' for \(sess.authorizedMinutes) min!"
+                                            rewardAlertTitle = "🔓 Play Time Started!"
+                                            rewardAlertMessage = "Apps are unlocked for \(sess.authorizedMinutes) minutes and will automatically lock again when time is up!"
+                                            await refreshChildState()
+                                        case .failure(let err):
+                                            feel.playWrong()
+                                            rewardAlertTitle = "Could Not Start Play Time"
+                                            rewardAlertMessage = err.message
+                                        }
+                                    } catch {
+                                        feel.playWrong()
+                                        rewardAlertTitle = "Could Not Start Play Time"
+                                        rewardAlertMessage = error.localizedDescription
+                                    }
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.green)
                         }
                     }
                 }
@@ -2333,7 +3271,7 @@ private struct IosChildFiveTabShellView: View {
                                         .clipShape(Capsule())
                                 }
                             }
-                            Text("\(st.minXp) XP · \(st.perkText)")
+                            Text("\(st.minTokens) Tokens · \(st.perkText)")
                                 .font(.caption2)
                                 .foregroundStyle(Color(argbHex: palette.textSecondaryHex))
                         }
@@ -2540,9 +3478,26 @@ private struct IosActiveGameSessionView: View {
 
                             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                                 resultStatTile("Score", value: "\(result.correctCount)/\(result.totalQuestions) (\(Int(result.accuracyPct))%)", color: .blue)
-                                resultStatTile("Tokens", value: "+\(result.tokensAwarded) 🪙", color: .orange)
-                                resultStatTile("Adventure XP", value: "+\(result.xpAwarded) XP", color: .purple)
+                                resultStatTile("Tokens Earned", value: "+\(result.tokensAwarded) 🪙", color: .orange)
+                                resultStatTile("Adventure Level", value: result.newGameLevel == 0 ? "Starter" : "Lv.\(result.newGameLevel)", color: .purple)
                                 resultStatTile("Balance", value: "\(result.newAvailableTokens) 🪙", color: .green)
+                            }
+
+                            if result.leveledUp {
+                                Text("🎉 LEVEL UP! Welcome to Level \(result.newGameLevel)!")
+                                    .font(.headline.weight(.heavy))
+                                    .foregroundStyle(.white)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(12)
+                                    .background(LinearGradient(colors: [.purple, .pink], startPoint: .leading, endPoint: .trailing))
+                                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                            }
+
+                            if !result.rewardBreakdownNote.isEmpty {
+                                Text(result.rewardBreakdownNote)
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(result.wasSoftBraked ? .orange : Color(argbHex: palette.textSecondaryHex))
+                                    .multilineTextAlignment(.center)
                             }
 
                             if !result.newlyUnlockedAchievements.isEmpty {
@@ -2867,6 +3822,9 @@ private struct IosCourseRunnerView: View {
     let palette: ThemePaletteTokens
     let onBack: () -> Void
 
+    @ObservedObject private var feel = IosGameFeelEngine.shared
+    private let narrator = IosSpeechNarrator()
+
     @State private var lessons: [LessonDetailView] = []
     @State private var assessment: CourseAssessmentDetailView?
     @State private var activeLesson: LessonDetailView?
@@ -2874,196 +3832,110 @@ private struct IosCourseRunnerView: View {
     @State private var selectedAnswers: [String: String] = [:]
     @State private var practiceResult: LessonPracticeResultView?
     @State private var assessmentResult: CourseAssessmentResultView?
+    @State private var certificateCode: String?
+    @State private var confettiBurstId = 0
     @State private var errorMsg: String?
+
+    private let optionBadges = ["A", "B", "C", "D", "E"]
+
+    private var completedLessonCount: Int {
+        lessons.filter { $0.isCompleted }.count
+    }
 
     private func reloadCourse() {
         _ = authority.courses.enrollChild(childContext: childContext, courseId: course.courseId)
         lessons = authority.courses.listLessonsForCourse(childContext: childContext, courseId: course.courseId)
+        if let refreshed = authority.courses.listCoursesForChild(childContext: childContext, includeAllAges: true)
+            .first(where: { $0.courseId == course.courseId }),
+           let cert = refreshed.certificateCode {
+            certificateCode = cert
+        } else if certificateCode == nil {
+            certificateCode = course.certificateCode
+        }
         switch unwrap(authority.courses.getCourseAssessment(childContext: childContext, courseId: course.courseId)) {
         case .success(let a): assessment = a
         case .failure(let err): errorMsg = err.message
+        }
+        if let current = activeLesson, let updated = lessons.first(where: { $0.lessonId == current.lessonId }) {
+            activeLesson = updated
+        }
+    }
+
+    private func openLesson(_ lesson: LessonDetailView) {
+        feel.playTap()
+        selectedAnswers = [:]
+        practiceResult = nil
+        errorMsg = nil
+        activeLesson = lesson
+    }
+
+    private func openFinalAssessment() {
+        feel.playTap()
+        activeLesson = nil
+        practiceResult = nil
+        selectedAnswers = [:]
+        assessmentResult = nil
+        errorMsg = nil
+        takingAssessment = true
+    }
+
+    private func lessonTypeMeta(_ type: String) -> (icon: String, label: String) {
+        switch type.uppercased() {
+        case "INTERACTIVE": return ("sparkles", "Interactive Lab")
+        case "VIDEO": return ("play.rectangle.fill", "Guided Activity")
+        default: return ("book.fill", "Concept Lesson")
         }
     }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    if let err = errorMsg {
-                        Text(err).foregroundStyle(.red).font(.footnote.bold())
-                    }
+            ZStack {
+                Color(argbHex: palette.backgroundHex).ignoresSafeArea()
 
-                    if let lesson = activeLesson {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Lesson \(lesson.sortOrder): \(lesson.title)")
-                                .font(.title3.bold())
-                            Text(lesson.bodyText)
-                                .padding(14)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            Color.clear.frame(height: 0).id("courseTop")
+
+                            if let err = errorMsg {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "exclamationmark.triangle.fill")
+                                    Text(err).font(.footnote.bold())
+                                }
+                                .foregroundStyle(.white)
+                                .padding(12)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(Color(argbHex: palette.backgroundHex))
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
-
-                            Text("Practice Check (Pass ≥ \(Int(lesson.requiredPracticeAccuracyPct))%)")
-                                .font(.subheadline.bold())
-                                .foregroundStyle(Color(argbHex: palette.secondaryHex))
-
-                            ForEach(lesson.practiceQuestions, id: \.id) { q in
-                                Text(q.prompt).font(.subheadline.bold())
-                                ForEach(q.options, id: \.self) { opt in
-                                    Button {
-                                        selectedAnswers[q.id] = opt
-                                    } label: {
-                                        Text(selectedAnswers[q.id] == opt ? "✓ \(opt)" : opt)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                    }
-                                    .buttonStyle(.bordered)
-                                }
+                                .background(Color.red.opacity(0.88))
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
                             }
 
-                            Button("Submit Practice (+\(lesson.rewardTokens) Tokens)") {
-                                Task {
-                                    if let res = try? await authority.courses.submitLessonPractice(
-                                        childContext: childContext,
-                                        lessonId: lesson.lessonId,
-                                        answersByQuestionId: selectedAnswers
-                                    ) {
-                                        switch unwrap(res) {
-                                        case .success(let pr):
-                                            practiceResult = pr
-                                            reloadCourse()
-                                        case .failure(let err):
-                                            errorMsg = err.message
-                                        }
-                                    }
-                                }
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .tint(Color(argbHex: palette.primaryHex))
-
-                            if let pr = practiceResult {
-                                Text("Accuracy: \(Int(pr.accuracyPct))% · \(pr.completed ? "LESSON COMPLETED (+\(pr.tokensAwarded)t)" : "Not passed yet — try again!")")
-                                    .font(.subheadline.bold())
-                                    .foregroundStyle(pr.completed ? .green : .red)
+                            if let lesson = activeLesson {
+                                activeLessonView(lesson: lesson, scrollProxy: proxy)
+                            } else if takingAssessment, let a = assessment {
+                                finalAssessmentView(assessment: a, scrollProxy: proxy)
+                            } else {
+                                courseRoadmapView
                             }
                         }
                         .padding(16)
-                        .background(Color(argbHex: palette.surfaceHex))
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                        .onAppear {
-                            _ = authority.courses.markLessonContentViewed(childContext: childContext, lessonId: lesson.lessonId)
-                        }
-                    } else if takingAssessment, let a = assessment {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Final Course Assessment (Pass ≥ \(Int(a.passingScorePct))%)")
-                                .font(.title3.bold())
-                            ForEach(a.questions, id: \.id) { q in
-                                Text(q.prompt).font(.subheadline.bold())
-                                ForEach(q.options, id: \.self) { opt in
-                                    Button {
-                                        selectedAnswers[q.id] = opt
-                                    } label: {
-                                        Text(selectedAnswers[q.id] == opt ? "✓ \(opt)" : opt)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                    }
-                                    .buttonStyle(.bordered)
-                                }
-                            }
-                            Button("Submit Final Assessment") {
-                                Task {
-                                    if let res = try? await authority.courses.submitCourseAssessment(
-                                        childContext: childContext,
-                                        courseId: course.courseId,
-                                        answersByQuestionId: selectedAnswers
-                                    ) {
-                                        switch unwrap(res) {
-                                        case .success(let ar):
-                                            assessmentResult = ar
-                                            reloadCourse()
-                                        case .failure(let err):
-                                            errorMsg = err.message
-                                        }
-                                    }
-                                }
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .tint(Color(argbHex: palette.primaryHex))
-
-                            if let ar = assessmentResult {
-                                Text(ar.passed ? "PASSED (\(Int(ar.scorePct))%)! Certificate: \(ar.certificateCode ?? "-") · +\(ar.tokensAwarded) Tokens" : "Score: \(Int(ar.scorePct))% — Review lessons and try again!")
-                                    .font(.subheadline.bold())
-                                    .foregroundStyle(ar.passed ? .green : .red)
-                            }
-                        }
-                        .padding(16)
-                        .background(Color(argbHex: palette.surfaceHex))
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                    } else {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(course.description_)
-                                .font(.subheadline)
-                            Text("Objectives: \(course.objectives.joined(separator: " · "))")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            if let cert = course.certificateCode {
-                                Text("★ Earned Certificate: \(cert)")
-                                    .font(.subheadline.bold())
-                                    .foregroundStyle(.green)
-                            }
-                        }
-                        .padding(16)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color(argbHex: palette.surfaceHex))
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-
-                        ForEach(lessons, id: \.lessonId) { lesson in
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("\(lesson.sortOrder). \(lesson.title)")
-                                        .font(.subheadline.bold())
-                                    Text(lesson.isCompleted ? "Completed (\(Int(lesson.bestPracticeAccuracyPct))%)" : "Pending Practice (+\(lesson.rewardTokens)t)")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Button(lesson.isCompleted ? "Review" : "Start") {
-                                    selectedAnswers = [:]
-                                    practiceResult = nil
-                                    activeLesson = lesson
-                                }
-                                .buttonStyle(.borderedProminent)
-                                .tint(Color(argbHex: palette.primaryHex))
-                            }
-                            .padding(14)
-                            .background(Color(argbHex: palette.surfaceHex))
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                        }
-
-                        if let a = assessment {
-                            Button("Take Final Course Assessment") {
-                                selectedAnswers = [:]
-                                assessmentResult = nil
-                                takingAssessment = true
-                            }
-                            .disabled(!a.allLessonsCompleted)
-                            .buttonStyle(.borderedProminent)
-                            .tint(Color(argbHex: palette.secondaryHex))
-                            .frame(maxWidth: .infinity)
-                            if !a.allLessonsCompleted {
-                                Text("Complete all lessons first to unlock the Final Course Assessment.")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
+                    }
+                    .onChange(of: activeLesson?.lessonId) { _ in
+                        withAnimation { proxy.scrollTo("courseTop", anchor: .top) }
+                    }
+                    .onChange(of: takingAssessment) { _ in
+                        withAnimation { proxy.scrollTo("courseTop", anchor: .top) }
                     }
                 }
-                .padding(16)
+
+                IosConfettiOverlayView(triggerId: confettiBurstId)
+                    .allowsHitTesting(false)
             }
-            .background(Color(argbHex: palette.backgroundHex).ignoresSafeArea())
-            .navigationTitle(course.title)
+            .navigationTitle(activeLesson != nil ? "Lesson \(activeLesson!.sortOrder) of \(max(lessons.count, 1))" : (takingAssessment ? "Final Assessment" : course.title))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Back") {
+                    Button {
+                        feel.playTap()
                         if activeLesson != nil {
                             activeLesson = nil
                             practiceResult = nil
@@ -3075,11 +3947,762 @@ private struct IosCourseRunnerView: View {
                         } else {
                             onBack()
                         }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "chevron.left")
+                            Text(activeLesson != nil || takingAssessment ? "Roadmap" : "Back")
+                        }
+                        .font(.subheadline.weight(.semibold))
                     }
                 }
             }
             .onAppear { reloadCourse() }
         }
+    }
+
+    // MARK: Course Overview & Lesson Roadmap
+
+    @ViewBuilder
+    private var courseRoadmapView: some View {
+        let total = max(lessons.count, 1)
+        let pct = Double(completedLessonCount) / Double(total)
+
+        // Hero Course Banner
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(course.subjectName.uppercased())
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.white.opacity(0.22))
+                    .clipShape(Capsule())
+                Spacer()
+                Text("\(completedLessonCount)/\(lessons.count) Lessons")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.black.opacity(0.2))
+                    .clipShape(Capsule())
+            }
+
+            Text(course.title)
+                .font(.title2.weight(.heavy))
+                .foregroundStyle(.white)
+
+            Text(course.description_)
+                .font(.subheadline)
+                .foregroundStyle(.white.opacity(0.92))
+                .lineSpacing(3)
+
+            // Visual Progress Track
+            VStack(alignment: .leading, spacing: 6) {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.white.opacity(0.26))
+                            .frame(height: 10)
+                        Capsule()
+                            .fill(Color.yellow)
+                            .frame(width: max(12, geo.size.width * CGFloat(pct)), height: 10)
+                    }
+                }
+                .frame(height: 10)
+                Text(completedLessonCount == lessons.count && !lessons.isEmpty
+                     ? "🎉 All lessons mastered! Ready for your Graduation Assessment!"
+                     : "Complete all \(lessons.count) lessons to unlock your Certificate Assessment.")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.9))
+            }
+
+            if !course.objectives.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("What You'll Master")
+                        .font(.caption.weight(.heavy))
+                        .foregroundStyle(.white.opacity(0.85))
+                    ForEach(course.objectives, id: \.self) { obj in
+                        HStack(alignment: .top, spacing: 6) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.yellow)
+                            Text(obj)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.white)
+                        }
+                    }
+                }
+                .padding(.top, 4)
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(ageHeroGradient(for: childContext.ageGroup))
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .shadow(color: Color.black.opacity(0.12), radius: 8, y: 4)
+
+        // Graduation Certificate Card (when earned)
+        if let cert = certificateCode {
+            HStack(spacing: 14) {
+                Text("🎓")
+                    .font(.system(size: 40))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("COURSE GRADUATE CERTIFICATE")
+                        .font(.caption2.weight(.heavy))
+                        .foregroundStyle(.orange)
+                    Text(course.title)
+                        .font(.headline.weight(.heavy))
+                        .foregroundStyle(Color(argbHex: palette.textPrimaryHex))
+                    Text("Certificate Code: \(cert)")
+                        .font(.caption.monospaced().bold())
+                        .foregroundStyle(Color(argbHex: palette.secondaryHex))
+                }
+                Spacer()
+                Image(systemName: "rosette")
+                    .font(.title2)
+                    .foregroundStyle(.orange)
+            }
+            .padding(16)
+            .background(
+                LinearGradient(
+                    colors: [Color.yellow.opacity(0.22), Color.orange.opacity(0.14)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(Color.orange.opacity(0.55), lineWidth: 1.5)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+        }
+
+        // Numbered Lesson Path
+        Text("Course Roadmap")
+            .font(.headline.weight(.heavy))
+            .foregroundStyle(Color(argbHex: palette.textPrimaryHex))
+            .padding(.top, 4)
+
+        let nextIncompleteOrder = lessons.first(where: { !$0.isCompleted })?.sortOrder
+
+        ForEach(lessons, id: \.lessonId) { lesson in
+            let meta = lessonTypeMeta(lesson.contentType)
+            let isNextUp = (lesson.sortOrder == nextIncompleteOrder)
+
+            HStack(spacing: 14) {
+                // Step Badge
+                ZStack {
+                    Circle()
+                        .fill(lesson.isCompleted
+                              ? Color.green
+                              : (isNextUp ? Color(argbHex: palette.primaryHex) : Color(argbHex: palette.primaryHex).opacity(0.16)))
+                        .frame(width: 44, height: 44)
+                    if lesson.isCompleted {
+                        Image(systemName: "checkmark")
+                            .font(.headline.bold())
+                            .foregroundStyle(.white)
+                    } else {
+                        Text("\(lesson.sortOrder)")
+                            .font(.headline.weight(.heavy))
+                            .foregroundStyle(isNextUp ? .white : Color(argbHex: palette.primaryHex))
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Image(systemName: meta.icon)
+                            .font(.caption2)
+                        Text(meta.label)
+                            .font(.caption2.weight(.bold))
+                        Text("· \(lesson.practiceQuestions.count) Qs")
+                            .font(.caption2.weight(.semibold))
+                    }
+                    .foregroundStyle(Color(argbHex: palette.secondaryHex))
+
+                    Text(lesson.title)
+                        .font(.subheadline.weight(.heavy))
+                        .foregroundStyle(Color(argbHex: palette.textPrimaryHex))
+
+                    if lesson.isCompleted {
+                        Text("✅ Mastered · Best \(Int(lesson.bestPracticeAccuracyPct))%")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.green)
+                    } else {
+                        Text("🪙 Earn +\(lesson.rewardTokens) Tokens · Pass ≥ \(Int(lesson.requiredPracticeAccuracyPct))%")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color(argbHex: palette.textSecondaryHex))
+                    }
+                }
+
+                Spacer(minLength: 4)
+
+                Button {
+                    openLesson(lesson)
+                } label: {
+                    Text(lesson.isCompleted ? "Review" : (isNextUp ? "Start ▶" : "Open"))
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(lesson.isCompleted ? Color(argbHex: palette.primaryHex) : .white)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(lesson.isCompleted
+                                    ? Color(argbHex: palette.primaryHex).opacity(0.14)
+                                    : Color(argbHex: palette.primaryHex))
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(14)
+            .background(Color(argbHex: palette.surfaceHex))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(isNextUp ? Color(argbHex: palette.primaryHex).opacity(0.6) : Color.clear, lineWidth: 1.5)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .shadow(color: Color.black.opacity(0.05), radius: 4, y: 2)
+        }
+
+        // Final Graduation Assessment Card
+        if let a = assessment {
+            let unlocked = a.allLessonsCompleted
+            let totalReward = a.rewardTokens + a.completionBonusTokens
+            let remaining = max(0, lessons.count - completedLessonCount)
+
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    Text(unlocked ? "🎓" : "🔒")
+                        .font(.title2)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Final Graduation Assessment")
+                            .font(.headline.weight(.heavy))
+                            .foregroundStyle(unlocked ? .white : Color(argbHex: palette.textPrimaryHex))
+                        Text("\(a.questions.count) Questions · Pass ≥ \(Int(a.passingScorePct))% · +\(totalReward) 🪙 + Certificate")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(unlocked ? .white.opacity(0.92) : Color(argbHex: palette.textSecondaryHex))
+                    }
+                }
+
+                if unlocked {
+                    Button {
+                        openFinalAssessment()
+                    } label: {
+                        Text(certificateCode != nil ? "Retake Assessment 🎓" : "Take Final Assessment 🎓")
+                            .font(.headline.weight(.heavy))
+                            .foregroundStyle(Color(argbHex: palette.secondaryHex))
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .background(Color.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Text("Complete \(remaining) more lesson\(remaining == 1 ? "" : "s") to unlock your Final Assessment and Certificate!")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Color(argbHex: palette.textSecondaryHex))
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                unlocked
+                ? AnyShapeStyle(LinearGradient(
+                    colors: [Color(argbHex: palette.secondaryHex), Color(argbHex: palette.primaryHex)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ))
+                : AnyShapeStyle(Color(argbHex: palette.surfaceHex))
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 18))
+        }
+    }
+
+    // MARK: Active Lesson Screen
+
+    @ViewBuilder
+    private func activeLessonView(lesson: LessonDetailView, scrollProxy: ScrollViewProxy) -> some View {
+        let answeredCount = lesson.practiceQuestions.filter { selectedAnswers[$0.id] != nil }.count
+        let allAnswered = answeredCount == lesson.practiceQuestions.count && !lesson.practiceQuestions.isEmpty
+        let meta = lessonTypeMeta(lesson.contentType)
+
+        // Lesson Header & Concept Card
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                HStack(spacing: 5) {
+                    Image(systemName: meta.icon)
+                    Text("Lesson \(lesson.sortOrder) of \(max(lessons.count, 1))")
+                }
+                .font(.caption.weight(.heavy))
+                .foregroundStyle(Color(argbHex: palette.primaryHex))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Color(argbHex: palette.primaryHex).opacity(0.14))
+                .clipShape(Capsule())
+
+                Text("+\(lesson.rewardTokens) 🪙")
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.orange.opacity(0.14))
+                    .clipShape(Capsule())
+
+                Spacer()
+
+                Button {
+                    feel.playTap()
+                    narrator.speak("Lesson \(lesson.sortOrder): \(lesson.title). \(lesson.bodyText)", enabled: true)
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "speaker.wave.2.fill")
+                        Text("Read Aloud")
+                    }
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(Color(argbHex: palette.secondaryHex))
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+
+            Text(lesson.title)
+                .font(.title2.weight(.heavy))
+                .foregroundStyle(Color(argbHex: palette.textPrimaryHex))
+
+            HStack(alignment: .top, spacing: 10) {
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(Color(argbHex: palette.primaryHex))
+                    .frame(width: 4)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("💡 Key Concept")
+                        .font(.caption.weight(.heavy))
+                        .foregroundStyle(Color(argbHex: palette.primaryHex))
+                    Text(lesson.bodyText)
+                        .font(.body)
+                        .foregroundStyle(Color(argbHex: palette.textPrimaryHex))
+                        .lineSpacing(5)
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(argbHex: palette.backgroundHex))
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+        }
+        .padding(16)
+        .background(Color(argbHex: palette.surfaceHex))
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .onAppear {
+            _ = authority.courses.markLessonContentViewed(childContext: childContext, lessonId: lesson.lessonId)
+        }
+
+        // Practice Check Header
+        HStack {
+            Text("🎯 Practice Check")
+                .font(.headline.weight(.heavy))
+                .foregroundStyle(Color(argbHex: palette.textPrimaryHex))
+            Spacer()
+            Text("\(answeredCount)/\(lesson.practiceQuestions.count) Answered · Pass ≥ \(Int(lesson.requiredPracticeAccuracyPct))%")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(Color(argbHex: palette.secondaryHex))
+        }
+        .padding(.horizontal, 4)
+
+        // Practice Questions
+        ForEach(Array(lesson.practiceQuestions.enumerated()), id: \.element.id) { qIdx, q in
+            courseQuestionCard(index: qIdx + 1, question: q)
+        }
+
+        // Submit Practice CTA
+        Button {
+            feel.playTap()
+            Task {
+                if let res = try? await authority.courses.submitLessonPractice(
+                    childContext: childContext,
+                    lessonId: lesson.lessonId,
+                    answersByQuestionId: selectedAnswers
+                ) {
+                    switch unwrap(res) {
+                    case .success(let pr):
+                        practiceResult = pr
+                        feel.playVictory(passed: pr.passed)
+                        if pr.passed {
+                            confettiBurstId += 1
+                        }
+                        reloadCourse()
+                        withAnimation { scrollProxy.scrollTo("practiceResultCard", anchor: .bottom) }
+                    case .failure(let err):
+                        errorMsg = err.message
+                    }
+                }
+            }
+        } label: {
+            Text(allAnswered
+                 ? "Check My Answers (+\(lesson.rewardTokens) 🪙)"
+                 : "Answer All \(lesson.practiceQuestions.count) Questions to Submit")
+                .font(.headline.weight(.heavy))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(allAnswered ? Color(argbHex: palette.primaryHex) : Color.gray.opacity(0.45))
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+        .disabled(!allAnswered)
+
+        // Practice Result & Explanations Card
+        if let pr = practiceResult {
+            let nextLesson = lessons.first(where: { $0.sortOrder == lesson.sortOrder + 1 })
+
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    Text(pr.passed ? "🎉" : "💪")
+                        .font(.title)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(pr.passed
+                             ? "Lesson Mastered! (\(Int(pr.accuracyPct))%)"
+                             : "Keep Going! (\(Int(pr.accuracyPct))%)")
+                            .font(.headline.weight(.heavy))
+                            .foregroundStyle(pr.passed ? .green : .orange)
+                        Text(pr.passed
+                             ? (pr.tokensAwarded > 0
+                                ? "Awesome work! You earned +\(pr.tokensAwarded) Tokens!"
+                                : "Great review! You've already collected the tokens for this lesson.")
+                             : "You need \(Int(lesson.requiredPracticeAccuracyPct))% to pass. Read the tips below and try again!")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color(argbHex: palette.textSecondaryHex))
+                    }
+                }
+
+                if !pr.feedbackLines.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Answer Explanations")
+                            .font(.caption.weight(.heavy))
+                            .foregroundStyle(Color(argbHex: palette.textSecondaryHex))
+                        ForEach(Array(pr.feedbackLines.enumerated()), id: \.offset) { _, line in
+                            let isRight = line.contains("-> Correct!")
+                            HStack(alignment: .top, spacing: 8) {
+                                Text(isRight ? "✅" : "💡")
+                                    .font(.caption)
+                                Text(line.replacingOccurrences(of: " -> ", with: "\n"))
+                                    .font(.caption)
+                                    .foregroundStyle(Color(argbHex: palette.textPrimaryHex))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(isRight ? Color.green.opacity(0.10) : Color.orange.opacity(0.10))
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                    }
+                }
+
+                if pr.completed {
+                    if let next = nextLesson {
+                        Button {
+                            openLesson(next)
+                        } label: {
+                            HStack {
+                                Text("Next Lesson: \(next.title)")
+                                Spacer()
+                                Image(systemName: "arrow.right.circle.fill")
+                            }
+                            .font(.headline.weight(.heavy))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 16)
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                            .background(Color.green)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                        }
+                        .buttonStyle(.plain)
+                    } else if assessment?.allLessonsCompleted == true {
+                        Button {
+                            openFinalAssessment()
+                        } label: {
+                            Text("Take Final Graduation Assessment 🎓")
+                                .font(.headline.weight(.heavy))
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity, minHeight: 50)
+                                .background(Color(argbHex: palette.secondaryHex))
+                                .clipShape(RoundedRectangle(cornerRadius: 14))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                } else {
+                    Button {
+                        feel.playTap()
+                        selectedAnswers = [:]
+                        practiceResult = nil
+                        withAnimation { scrollProxy.scrollTo("courseTop", anchor: .top) }
+                    } label: {
+                        Text("🔄 Try Practice Again")
+                            .font(.headline.weight(.heavy))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .background(Color.orange)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(16)
+            .background(Color(argbHex: palette.surfaceHex))
+            .overlay(
+                RoundedRectangle(cornerRadius: 18)
+                    .stroke(pr.passed ? Color.green.opacity(0.6) : Color.orange.opacity(0.6), lineWidth: 1.5)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 18))
+            .id("practiceResultCard")
+        }
+    }
+
+    // MARK: Final Course Assessment Screen
+
+    @ViewBuilder
+    private func finalAssessmentView(assessment a: CourseAssessmentDetailView, scrollProxy: ScrollViewProxy) -> some View {
+        let answeredCount = a.questions.filter { selectedAnswers[$0.id] != nil }.count
+        let allAnswered = answeredCount == a.questions.count && !a.questions.isEmpty
+        let totalReward = a.rewardTokens + a.completionBonusTokens
+
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("🎓 GRADUATION ASSESSMENT")
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(.white.opacity(0.9))
+                Spacer()
+                Text("+\(totalReward) 🪙")
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(.yellow)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Color.black.opacity(0.22))
+                    .clipShape(Capsule())
+            }
+            Text(course.title)
+                .font(.title2.weight(.heavy))
+                .foregroundStyle(.white)
+            Text("Score at least \(Int(a.passingScorePct))% across all \(a.questions.count) questions to earn your Graduation Certificate!")
+                .font(.subheadline)
+                .foregroundStyle(.white.opacity(0.92))
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            LinearGradient(
+                colors: [Color(argbHex: palette.secondaryHex), Color(argbHex: palette.primaryHex)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+
+        ForEach(Array(a.questions.enumerated()), id: \.element.id) { qIdx, q in
+            courseQuestionCard(index: qIdx + 1, question: q)
+        }
+
+        Button {
+            feel.playTap()
+            Task {
+                if let res = try? await authority.courses.submitCourseAssessment(
+                    childContext: childContext,
+                    courseId: course.courseId,
+                    answersByQuestionId: selectedAnswers
+                ) {
+                    switch unwrap(res) {
+                    case .success(let ar):
+                        assessmentResult = ar
+                        feel.playVictory(passed: ar.passed)
+                        if ar.passed {
+                            certificateCode = ar.certificateCode
+                            confettiBurstId += 1
+                        }
+                        reloadCourse()
+                        withAnimation { scrollProxy.scrollTo("assessmentResultCard", anchor: .bottom) }
+                    case .failure(let err):
+                        errorMsg = err.message
+                    }
+                }
+            }
+        } label: {
+            Text(allAnswered
+                 ? "Submit Final Assessment 🎓"
+                 : "Answer All \(a.questions.count) Questions (\(answeredCount)/\(a.questions.count))")
+                .font(.headline.weight(.heavy))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(allAnswered ? Color(argbHex: palette.primaryHex) : Color.gray.opacity(0.45))
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+        .disabled(!allAnswered)
+
+        if let ar = assessmentResult {
+            VStack(alignment: .leading, spacing: 12) {
+                if ar.passed {
+                    HStack(spacing: 12) {
+                        Text("🏆")
+                            .font(.system(size: 42))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("CONGRATULATIONS! YOU GRADUATED!")
+                                .font(.caption.weight(.heavy))
+                                .foregroundStyle(.orange)
+                            Text("Score: \(Int(ar.scorePct))% · +\(ar.tokensAwarded) Tokens 🪙")
+                                .font(.headline.weight(.heavy))
+                                .foregroundStyle(.green)
+                            if let cert = ar.certificateCode {
+                                Text("Certificate: \(cert)")
+                                    .font(.caption.monospaced().bold())
+                                    .foregroundStyle(Color(argbHex: palette.secondaryHex))
+                            }
+                        }
+                    }
+
+                    Button {
+                        feel.playTap()
+                        takingAssessment = false
+                        assessmentResult = nil
+                        selectedAnswers = [:]
+                    } label: {
+                        Text("Back to Course Roadmap")
+                            .font(.headline.weight(.heavy))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .background(Color.green)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Text("Score: \(Int(ar.scorePct))% — So close!")
+                        .font(.headline.weight(.heavy))
+                        .foregroundStyle(.orange)
+                    Text("You need \(Int(a.passingScorePct))% to graduate. Review the lessons or try again right now!")
+                        .font(.caption)
+                        .foregroundStyle(Color(argbHex: palette.textSecondaryHex))
+                    HStack(spacing: 10) {
+                        Button {
+                            feel.playTap()
+                            selectedAnswers = [:]
+                            assessmentResult = nil
+                            withAnimation { scrollProxy.scrollTo("courseTop", anchor: .top) }
+                        } label: {
+                            Text("🔄 Try Again")
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .background(Color.orange)
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            feel.playTap()
+                            takingAssessment = false
+                            assessmentResult = nil
+                            selectedAnswers = [:]
+                        } label: {
+                            Text("Review Lessons")
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(Color(argbHex: palette.primaryHex))
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .background(Color(argbHex: palette.primaryHex).opacity(0.14))
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(16)
+            .background(Color(argbHex: palette.surfaceHex))
+            .overlay(
+                RoundedRectangle(cornerRadius: 18)
+                    .stroke(ar.passed ? Color.orange.opacity(0.75) : Color.orange.opacity(0.45), lineWidth: 1.5)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 18))
+            .id("assessmentResultCard")
+        }
+    }
+
+    // MARK: Shared Tactile Question Card
+
+    @ViewBuilder
+    private func courseQuestionCard(index: Int, question q: LessonPromptQuestionView) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 8) {
+                Text("Q\(index)")
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(Color(argbHex: palette.primaryHex))
+                    .clipShape(Capsule())
+
+                Text(q.prompt)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Color(argbHex: palette.textPrimaryHex))
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Spacer(minLength: 4)
+
+                Button {
+                    feel.playTap()
+                    narrator.speak(q.prompt, enabled: true)
+                } label: {
+                    Image(systemName: "speaker.wave.2.fill")
+                        .font(.caption)
+                        .foregroundStyle(Color(argbHex: palette.secondaryHex))
+                        .padding(6)
+                        .background(Color(argbHex: palette.secondaryHex).opacity(0.12))
+                        .clipShape(Circle())
+                }
+                .buttonStyle(.plain)
+            }
+
+            VStack(spacing: 8) {
+                ForEach(Array(q.options.enumerated()), id: \.offset) { optIdx, opt in
+                    let isSelected = (selectedAnswers[q.id] == opt)
+                    let badge = optIdx < optionBadges.count ? optionBadges[optIdx] : "\(optIdx + 1)"
+
+                    Button {
+                        feel.playTap()
+                        selectedAnswers[q.id] = opt
+                    } label: {
+                        HStack(spacing: 12) {
+                            Text(badge)
+                                .font(.caption.weight(.heavy))
+                                .foregroundStyle(isSelected ? Color(argbHex: palette.primaryHex) : Color(argbHex: palette.textSecondaryHex))
+                                .frame(width: 28, height: 28)
+                                .background(isSelected ? Color.white : Color(argbHex: palette.backgroundHex))
+                                .clipShape(Circle())
+
+                            Text(opt)
+                                .font(.subheadline.weight(isSelected ? .bold : .medium))
+                                .foregroundStyle(isSelected ? .white : Color(argbHex: palette.textPrimaryHex))
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+
+                            Spacer(minLength: 4)
+
+                            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                .font(.body)
+                                .foregroundStyle(isSelected ? .white : Color.gray.opacity(0.45))
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 11)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(isSelected
+                                    ? Color(argbHex: palette.primaryHex)
+                                    : Color(argbHex: palette.backgroundHex))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12)
+                                .stroke(isSelected ? Color(argbHex: palette.primaryHex) : Color.gray.opacity(0.22), lineWidth: 1.5)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(14)
+        .background(Color(argbHex: palette.surfaceHex))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .shadow(color: Color.black.opacity(0.04), radius: 3, y: 1)
     }
 }
 #endif
