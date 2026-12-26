@@ -263,7 +263,7 @@ class ContentPackValidator(
         }
 
         val achievementSlugs = mutableSetOf<String>()
-        val validRules = setOf("GAMES_PASSED", "PERFECT_ACCURACY", "DISTINCT_WORLDS", "TOKENS_EARNED")
+        val validRules = setOf("GAMES_PASSED", "PERFECT_ACCURACY", "DISTINCT_WORLDS", "TOKENS_EARNED", "STREAK_DAYS")
         for (a in pack.achievements) {
             if (!achievementSlugs.add(a.slug)) errors += "Duplicate achievement slug '${a.slug}'"
             if (a.ruleType !in validRules) errors += "Achievement '${a.slug}' has invalid ruleType '${a.ruleType}'"

@@ -219,13 +219,13 @@ private fun FirstRunFamilySetupScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(
-            text = "SkillQuest + PlayControl",
+            text = "Clocky the Finder + PlayControl",
             fontSize = tokens.headlineFontSizeSp.sp,
             fontWeight = FontWeight.Bold,
             color = Color(tokens.textPrimaryHex)
         )
         Text(
-            text = "On-Device Family Setup (Synthetic profiles only for MVP evaluation)",
+            text = "On-Device Family Setup — No Ads, No Tracking, 100% Local",
             fontSize = tokens.bodyFontSizeSp.sp,
             color = Color(tokens.textSecondaryHex)
         )
@@ -293,7 +293,8 @@ private fun ProfilePickerScreen(
         ) {
             Column {
                 Text(
-                    text = family?.displayName ?: "SkillQuest Family",
+                    text = family?.displayName?.let { if (it == "SkillQuest Family") "Clocky the Finder Family" else it }
+                        ?: "Clocky the Finder Family",
                     fontSize = tokens.headlineFontSizeSp.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(tokens.textPrimaryHex)
@@ -572,8 +573,10 @@ private fun ChildModeFiveTabShell(
                                 fontWeight = FontWeight.Bold,
                                 color = Color(palette.textPrimaryHex)
                             )
+                            val lvlLabel = if ((progress?.gameLevel ?: initialChild.gameLevel) == 0L) "Starter" else "Lv.${progress?.gameLevel ?: initialChild.gameLevel}"
+                            val streakSuffix = if ((progress?.streakDays ?: 0L) > 0L) " · 🔥 ${progress?.streakDays}d Streak" else ""
                             Text(
-                                text = "${palette.label} · Adventure Lv.${progress?.gameLevel ?: initialChild.gameLevel} (${progress?.gameXp ?: 0} XP)",
+                                text = "${palette.label} · Adventure $lvlLabel (${progress?.lifetimeEarnedTokens ?: 0} Tokens$streakSuffix)",
                                 fontSize = 14.sp,
                                 color = Color(palette.textSecondaryHex)
                             )
@@ -594,11 +597,18 @@ private fun ChildModeFiveTabShell(
                             }
                         }
                     }
-                    val levelProgress = (((progress?.gameXp ?: 0L) % 100L).toFloat()) / 100f
+                    val tokensPerLvl = (progress?.tokensPerLevel ?: 50L).coerceAtLeast(1L)
+                    val levelProgress = ((progress?.tokensIntoCurrentLevel ?: 0L).toFloat() / tokensPerLvl.toFloat()).coerceIn(0f, 1f)
                     LinearProgressIndicator(
                         progress = { levelProgress },
                         modifier = Modifier.fillMaxWidth().height(8.dp),
                         color = Color(palette.secondaryHex)
+                    )
+                    Text(
+                        text = progress?.levelUpBlockerNote
+                            ?: "Worlds for Lv.${(progress?.gameLevel ?: 0L) + 1}: ${progress?.completedWorldsForNextLevel ?: 0}/${progress?.requiredWorldsForNextLevel ?: 3} · ${progress?.tokensRemainingForNextLevel ?: 50} tokens to go",
+                        fontSize = 12.sp,
+                        color = Color(palette.textSecondaryHex)
                     )
                 }
             }
@@ -848,13 +858,15 @@ private fun ChildModeFiveTabShell(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Adventure World Progress (Play XP)", fontWeight = FontWeight.Bold, color = Color(palette.textPrimaryHex))
+                            Text("Adventure World Progress (Lifetime Tokens)", fontWeight = FontWeight.Bold, color = Color(palette.textPrimaryHex))
+                            val lvl = progress?.gameLevel ?: 0L
+                            val lvlLabel = if (lvl == 0L) "Starter" else "Level $lvl"
                             Text(
-                                "Game Level ${progress?.gameLevel ?: 1} · ${progress?.gameXp ?: 0} Total XP · ${progress?.xpForNextGameLevel ?: 100} XP to next Game Level",
+                                "$lvlLabel · ${progress?.lifetimeEarnedTokens ?: 0} Lifetime Tokens · ${progress?.tokensRemainingForNextLevel ?: 50} tokens to Level ${lvl + 1} · Worlds: ${progress?.completedWorldsForNextLevel ?: 0}/${progress?.requiredWorldsForNextLevel ?: 3}",
                                 color = Color(palette.secondaryHex)
                             )
                             Text(
-                                "Note: Game Level tracks adventure milestones and never substitutes for Academic Skill Mastery.",
+                                "Note: Levels are based on lifetime earned tokens + exploring multiple worlds. Spending tokens on rewards never reduces your level.",
                                 fontSize = 12.sp,
                                 color = Color(palette.textSecondaryHex)
                             )

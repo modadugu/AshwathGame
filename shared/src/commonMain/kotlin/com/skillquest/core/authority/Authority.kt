@@ -2,6 +2,7 @@ package com.skillquest.core.authority
 
 import com.skillquest.core.content.ContentPackInstaller
 import com.skillquest.core.content.ContentPackValidator
+import com.skillquest.core.content.GitHubContentSyncEngine
 import com.skillquest.core.courses.CourseEngine
 import com.skillquest.core.crypto.ParentPinHasher
 import com.skillquest.core.domain.DomainResult
@@ -42,6 +43,7 @@ interface Authority {
     val notifications: NotificationEngine
     val contentValidator: ContentPackValidator
     val contentInstaller: ContentPackInstaller
+    val contentSync: GitHubContentSyncEngine
     val deviceAdapter: DeviceControlAdapter
     val remoteHttp: RemoteHttpClientPort
 
@@ -150,6 +152,14 @@ class LocalAuthority(
     override val contentInstaller = ContentPackInstaller(
         db = db,
         validator = contentValidator,
+        clock = clock,
+        ids = ids
+    )
+
+    override val contentSync = GitHubContentSyncEngine(
+        db = db,
+        installer = contentInstaller,
+        remoteHttp = remoteHttp,
         clock = clock,
         ids = ids
     )

@@ -74,35 +74,43 @@ class Phase1LearningMvpTest {
         val parentCtx = authority.family.verifyParentPin("246810").getOrThrow()
 
         val worlds = authority.games.listWorlds()
-        assertEquals(4, worlds.size)
+        assertEquals(5, worlds.size)
         assertEquals(
-            setOf("math-kingdom", "word-explorer", "science-galaxy", "logic-universe"),
+            setOf("math-kingdom", "word-explorer", "science-galaxy", "logic-universe", "brain-teaser-arena"),
             worlds.map { it.slug }.toSet()
         )
 
         val explorer = authority.family.createChild(parentCtx, "Mia", 2021, AgeGroup.EXPLORER_4_6, "K").getOrThrow()
+        val builder = authority.family.createChild(parentCtx, "Nia", 2019, AgeGroup.BUILDER_6_7, "1").getOrThrow()
         val adventurer = authority.family.createChild(parentCtx, "Leo", 2018, AgeGroup.ADVENTURER_7_9, "2").getOrThrow()
+        val pioneer = authority.family.createChild(parentCtx, "Aarav", 2016, AgeGroup.PIONEER_10_11, "5").getOrThrow()
         val champion = authority.family.createChild(parentCtx, "Sam", 2014, AgeGroup.CHAMPION_10_13, "6").getOrThrow()
 
         val explorerCtx = authority.family.selectChildProfile(family.id, explorer.id).getOrThrow()
+        val builderCtx = authority.family.selectChildProfile(family.id, builder.id).getOrThrow()
         val adventurerCtx = authority.family.selectChildProfile(family.id, adventurer.id).getOrThrow()
+        val pioneerCtx = authority.family.selectChildProfile(family.id, pioneer.id).getOrThrow()
         val championCtx = authority.family.selectChildProfile(family.id, champion.id).getOrThrow()
 
         val explorerGames = authority.games.listGamesForChild(explorerCtx)
+        val builderGames = authority.games.listGamesForChild(builderCtx)
         val adventurerGames = authority.games.listGamesForChild(adventurerCtx)
+        val pioneerGames = authority.games.listGamesForChild(pioneerCtx)
         val championGames = authority.games.listGamesForChild(championCtx)
 
-        // 24 Explorer + 24 Adventurer + 24 Champion = 72 total level-specific games (2 per level x 3 levels x 4 worlds x 3 age groups)!
-        assertEquals(24, explorerGames.size)
-        assertEquals(24, adventurerGames.size)
-        assertEquals(24, championGames.size)
+        // 30 per age group x 5 age groups = 150 total level-specific games (2 per level x 3 levels x 5 worlds x 5 age groups)!
+        assertEquals(30, explorerGames.size)
+        assertEquals(30, builderGames.size)
+        assertEquals(30, adventurerGames.size)
+        assertEquals(30, pioneerGames.size)
+        assertEquals(30, championGames.size)
 
-        val all72 = explorerGames + adventurerGames + championGames
-        assertEquals(72, all72.map { it.slug }.toSet().size)
-        assertTrue(all72.all { it.questionBankSize in 12..15 })
+        val all150 = explorerGames + builderGames + adventurerGames + pioneerGames + championGames
+        assertEquals(150, all150.map { it.slug }.toSet().size)
+        assertTrue(all150.all { it.questionBankSize in 12..15 })
         assertEquals(
             setOf(TemplateId.QUIZ_ADVENTURE, TemplateId.VISUAL_BUILDER, TemplateId.SPELLING_READING, TemplateId.LOGIC_PUZZLE),
-            all72.map { it.templateId }.toSet()
+            all150.map { it.templateId }.toSet()
         )
 
         // Allowed subjects filter: restrict a child strictly to Mathematics -> sees all 6 Math Kingdom games (2 per level)
@@ -154,11 +162,12 @@ class Phase1LearningMvpTest {
         val completed = results.first().getOrThrow()
         assertTrue(completed.passed)
         assertEquals(100.0, completed.accuracyPct)
-        assertEquals(5L, completed.tokensAwarded)
-        assertEquals(5L, completed.newAvailableTokens)
+        assertEquals(7L, completed.tokensAwarded) // 5 base + 2 Fresh World Daily Bonus
+        assertEquals(2L, completed.dailyBonusTokens)
+        assertEquals(7L, completed.newAvailableTokens)
 
         val wallet = authority.tokens.getWallet(family.id, child.id).getOrThrow()
-        assertEquals(5L, wallet.availableBalance)
+        assertEquals(7L, wallet.availableBalance)
         assertEquals(1, authority.tokens.listTransactions(family.id, child.id).getOrThrow().size)
         assertTrue(authority.tokens.verifyLedgerReconciliation(family.id, child.id).getOrThrow().isBalanced)
 
@@ -183,7 +192,8 @@ class Phase1LearningMvpTest {
         val codeBreaker = authority.games.listGamesForChild(childCtx, worldSlug = "logic-universe")
             .first { it.slug == "code-breaker" }
 
-        // Play and pass Code Breaker 10 times (+350 XP -> Game Level rises from 1 to 4!)
+        // Play and pass Code Breaker 10 times in ONE world -> soft brake kicks in after 3 passes,
+        // and multi-world gate holds level at 0 until other worlds are explored!
         repeat(10) {
             val sess = authority.games.startGame(childCtx, codeBreaker.gameId).getOrThrow()
             sess.questions.forEach { q ->
@@ -195,8 +205,9 @@ class Phase1LearningMvpTest {
         }
 
         val overview = authority.skills.getChildProgressOverview(family.id, child.id).getOrThrow()
-        assertEquals(4L, overview.gameLevel) // 350 XP -> Level 4
-        assertEquals(350L, overview.gameXp)
+        assertEquals(0L, overview.gameLevel) // Single-world farming cannot bypass the 3-world level-up gate
+        assertEquals(1, overview.completedWorldsForNextLevel)
+        assertTrue(overview.lifetimeEarnedTokens > 0L)
 
         // Academic skill mastery MUST NOT be MASTERED (requires >= 2 challenge types + formal assessment + retention!)
         val logicSkill = overview.skillNodes.single { it.skillSlug == "pattern-algorithms" }
@@ -263,7 +274,7 @@ class Phase1LearningMvpTest {
         assertEquals(claim1.id, claim2.id)
 
         val wallet = authority.tokens.getWallet(family.id, child.id).getOrThrow()
-        assertEquals(8L, wallet.availableBalance) // 3 game + 5 mission
+        assertEquals(10L, wallet.availableBalance) // 3 game + 2 Fresh World Daily Bonus + 5 mission
     }
 
     @Test
@@ -289,7 +300,8 @@ class Phase1LearningMvpTest {
 
         val appTimeItems = catalog.filter { it.rewardType == "APP_TIME" }
         val customItems = catalog.filter { it.rewardType == "CUSTOM_FAMILY_REWARD" }
-        assertEquals(9, appTimeItems.size) // Minecraft, Roblox, YouTube x 3 tiers (10m, 30m, 60m)
+        assertEquals(12, appTimeItems.size) // Minecraft, Roblox, Fortnite, YouTube x 3 tiers (10m, 30m, 60m)
+        assertTrue(appTimeItems.any { it.title.contains("Fortnite", ignoreCase = true) })
         assertTrue(appTimeItems.all { it.availability == RewardAvailability.NOT_CONNECTED })
         assertTrue(customItems.all { it.availability == RewardAvailability.AVAILABLE })
 
@@ -401,9 +413,9 @@ class Phase1LearningMvpTest {
         val child = authority.family.createChild(parentCtx, "Ashwath", 2018, AgeGroup.ADVENTURER_7_9, "4").getOrThrow()
         val childCtx = authority.family.selectChildProfile(family.id, child.id).getOrThrow()
 
-        // Default: all 3 levels enabled (24 games across 4 worlds: 2 per level x 3 levels x 4 worlds)
+        // Default: all 3 levels enabled (30 games across 5 worlds: 2 per level x 3 levels x 5 worlds)
         val allGames = authority.games.listGamesForChild(childCtx)
-        assertEquals(24, allGames.size)
+        assertEquals(30, allGames.size)
         val easyGame = allGames.first { it.difficulty == com.skillquest.core.domain.Difficulty.EASY }
 
         // Parent restricts child strictly to HARD challenges
@@ -415,7 +427,7 @@ class Phase1LearningMvpTest {
         assertEquals(listOf(com.skillquest.core.domain.Difficulty.HARD), updated)
 
         val hardOnlyGames = authority.games.listGamesForChild(childCtx)
-        assertEquals(8, hardOnlyGames.size)
+        assertEquals(10, hardOnlyGames.size)
         assertTrue(hardOnlyGames.all { it.difficulty == com.skillquest.core.domain.Difficulty.HARD })
 
         // Attempting to start an EASY game directly is blocked by core
@@ -423,14 +435,14 @@ class Phase1LearningMvpTest {
         assertIs<DomainResult.Failure>(blocked)
         assertIs<DomainError.Forbidden>(blocked.error)
 
-        // Parent enables MEDIUM + HARD -> 16 games visible
+        // Parent enables MEDIUM + HARD -> 20 games visible (5 worlds x 4)
         authority.family.setChildAllowedDifficulties(
             parentContext = parentCtx,
             childId = child.id,
             difficulties = listOf(com.skillquest.core.domain.Difficulty.MEDIUM, com.skillquest.core.domain.Difficulty.HARD)
         ).getOrThrow()
         val medAndHard = authority.games.listGamesForChild(childCtx)
-        assertEquals(16, medAndHard.size)
+        assertEquals(20, medAndHard.size)
         assertTrue(medAndHard.none { it.difficulty == com.skillquest.core.domain.Difficulty.EASY })
     }
 

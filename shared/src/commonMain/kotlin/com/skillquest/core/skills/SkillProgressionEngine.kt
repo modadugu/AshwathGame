@@ -220,7 +220,9 @@ class SkillProgressionEngine(
         val passedGames = db.skillQuestQueries.countPassedGamesByChild(familyId = familyId, childId = childId)
             .executeAsOne()
 
-        val nextLevelFloorXp = child.game_level * 100L
+        val progression = TokenProgressionCoordinator(db = db, clock = clock)
+        val snap = progression.computeProgressSnapshot(familyId = familyId, childId = childId)
+        val streakDays = progression.computeAndSyncDailyStreakDays(familyId = familyId, childId = childId)
         val nextSkill = nodes.firstOrNull {
             it.masteryStatus == MasteryStatus.NEEDS_REVISION ||
                 it.masteryStatus == MasteryStatus.IN_PROGRESS ||
@@ -230,9 +232,18 @@ class SkillProgressionEngine(
         return DomainResult.Success(
             ChildProgressOverview(
                 childId = childId,
-                gameLevel = child.game_level,
-                gameXp = child.game_xp,
-                xpForNextGameLevel = (nextLevelFloorXp - child.game_xp).coerceAtLeast(0L),
+                gameLevel = snap.adventureLevel,
+                gameXp = snap.lifetimeEarnedTokens,
+                xpForNextGameLevel = snap.tokensRemainingForNextLevel,
+                lifetimeEarnedTokens = snap.lifetimeEarnedTokens,
+                tokensPerLevel = snap.tokensPerLevel,
+                tokensIntoCurrentLevel = snap.tokensIntoCurrentLevel,
+                tokensRemainingForNextLevel = snap.tokensRemainingForNextLevel,
+                requiredWorldsForNextLevel = snap.requiredWorldsForNextLevel,
+                completedWorldsForNextLevel = snap.completedWorldsForNextLevel,
+                worldExplorerStatuses = snap.worldExplorerStatuses,
+                levelUpBlockerNote = snap.levelUpBlockerNote,
+                streakDays = streakDays,
                 totalGamesPassed = passedGames,
                 skillNodes = nodes,
                 skillsInProgressCount = nodes.count { it.masteryStatus == MasteryStatus.IN_PROGRESS },

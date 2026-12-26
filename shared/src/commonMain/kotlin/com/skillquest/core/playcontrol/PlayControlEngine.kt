@@ -224,7 +224,9 @@ class PlayControlEngine(
         val timeLocal = "$hh:$mm"
 
         val schedules = db.skillQuestQueries.selectSchedulesByPolicy(familyId, policy.id).executeAsList()
-        if (schedules.isEmpty() || schedules.none { it.day_of_week.toInt() == dayIndex && timeLocal >= it.start_local && timeLocal <= it.end_local }) {
+        // If parent has configured explicit schedule windows, enforce them strictly;
+        // if no schedule windows are configured yet, allow redemptions at any time of day.
+        if (schedules.isNotEmpty() && schedules.none { it.day_of_week.toInt() == dayIndex && timeLocal >= it.start_local && timeLocal <= it.end_local }) {
             return DomainResult.Failure(
                 DomainError.OutsideSchedule("Gaming is outside the parent-configured schedule ($timeLocal)")
             )

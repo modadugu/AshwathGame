@@ -6,7 +6,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class AgeGroup {
     EXPLORER_4_6,
+    BUILDER_6_7,
     ADVENTURER_7_9,
+    PIONEER_10_11,
     CHAMPION_10_13
 }
 

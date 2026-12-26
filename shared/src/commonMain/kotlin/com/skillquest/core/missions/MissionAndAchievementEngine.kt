@@ -8,6 +8,7 @@ import com.skillquest.core.domain.MissionItemView
 import com.skillquest.core.domain.TokenTransactionRecord
 import com.skillquest.core.ports.ClockPort
 import com.skillquest.core.ports.IdGeneratorPort
+import com.skillquest.core.skills.TokenProgressionCoordinator
 import com.skillquest.core.tokens.DeterministicLedgerKeys
 import com.skillquest.core.tokens.TokenLedgerEngine
 import com.skillquest.db.SkillQuestDatabase
@@ -20,7 +21,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 @Serializable
-private data class MissionCriteriaDto(val targetCount: Int = 1)
+private data class MissionCriteriaDto(
+    val targetCount: Int = 1,
+    val ruleType: String = "GAMES_PASSED"
+)
 
 @Serializable
 private data class AchievementCriteriaDto(val ruleType: String, val threshold: Int)
@@ -37,6 +41,25 @@ class MissionAndAchievementEngine(
     private val ids: IdGeneratorPort
 ) {
     private val json = Json { ignoreUnknownKeys = true }
+    private val progression = TokenProgressionCoordinator(db = db, clock = clock)
+
+    private fun ensureWorldExplorerDailyMission(ageGroupName: String) {
+        val slug = "daily-world-explorer-${ageGroupName.lowercase()}"
+        val id = "mission-$slug"
+        val nowStr = clock.nowUtc().toString()
+        db.skillQuestQueries.upsertMission(
+            id = id,
+            slug = slug,
+            title = "World Explorer: Pass 1 quest in ${TokenProgressionCoordinator.DAILY_WORLD_EXPLORER_TARGET} different worlds today",
+            type = "DAILY",
+            ageGroup = ageGroupName,
+            criteriaJson = """{"targetCount":${TokenProgressionCoordinator.DAILY_WORLD_EXPLORER_TARGET},"ruleType":"DISTINCT_WORLDS_TODAY"}""",
+            rewardTokens = TokenProgressionCoordinator.DAILY_WORLD_EXPLORER_REWARD_TOKENS,
+            contentPackId = null,
+            createdAt = nowStr,
+            updatedAt = nowStr
+        )
+    }
 
     fun currentDailyPeriodKey(familyId: String): String {
         val tzId = db.skillQuestQueries.selectFamilyById(familyId).executeAsOneOrNull()?.timezone ?: "UTC"
@@ -59,17 +82,20 @@ class MissionAndAchievementEngine(
         childId: String,
         ageGroupName: String
     ) {
+        ensureWorldExplorerDailyMission(ageGroupName)
         val dailyKey = currentDailyPeriodKey(familyId)
         val weeklyKey = currentWeeklyPeriodKey(familyId)
         val nowStr = clock.nowUtc().toString()
+        val distinctWorldsToday = progression.getDailyWorldSnapshot(familyId, childId).distinctWorldsPassedToday.size
         val missions = db.skillQuestQueries.selectMissionsByAgeGroup(ageGroupName).executeAsList()
             .filter { it.type == "DAILY" || it.type == "WEEKLY" }
 
         for (mission in missions) {
             val periodKey = if (mission.type == "WEEKLY") weeklyKey else dailyKey
-            val target = runCatching {
-                json.decodeFromString(MissionCriteriaDto.serializer(), mission.criteria_json).targetCount
-            }.getOrDefault(1).coerceAtLeast(1)
+            val criteria = runCatching {
+                json.decodeFromString(MissionCriteriaDto.serializer(), mission.criteria_json)
+            }.getOrDefault(MissionCriteriaDto())
+            val target = criteria.targetCount.coerceAtLeast(1)
 
             val existing = db.skillQuestQueries.selectSingleChildMissionProgress(
                 familyId = familyId,
@@ -80,7 +106,11 @@ class MissionAndAchievementEngine(
 
             if (existing?.status == "CLAIMED") continue
 
-            val nextProgress = ((existing?.progress ?: 0L).toInt() + 1).coerceAtMost(target)
+            val nextProgress = if (criteria.ruleType == "DISTINCT_WORLDS_TODAY") {
+                distinctWorldsToday.coerceAtMost(target)
+            } else {
+                ((existing?.progress ?: 0L).toInt() + 1).coerceAtMost(target)
+            }
             val reached = nextProgress >= target
             val nextStatus = if (reached) "COMPLETED" else "IN_PROGRESS"
 
@@ -116,6 +146,7 @@ class MissionAndAchievementEngine(
         val distinctWorlds = db.skillQuestQueries.countDistinctPassedWorldsByChild(familyId = familyId, childId = childId).executeAsOne()
         val walletEarned = db.skillQuestQueries.selectWalletByChild(familyId = familyId, childId = childId)
             .executeAsOneOrNull()?.total_earned ?: 0L
+        val streakDays = progression.computeAndSyncDailyStreakDays(familyId = familyId, childId = childId)
 
         val newlyUnlockedTitles = mutableListOf<String>()
         for (ach in db.skillQuestQueries.selectAllAchievements().executeAsList()) {
@@ -129,6 +160,7 @@ class MissionAndAchievementEngine(
                 "PERFECT_ACCURACY" -> latestAccuracyPct >= crit.threshold.toDouble()
                 "DISTINCT_WORLDS" -> distinctWorlds >= crit.threshold
                 "TOKENS_EARNED" -> walletEarned >= crit.threshold
+                "STREAK_DAYS" -> streakDays >= crit.threshold
                 else -> false
             }
             if (qualifies) {
@@ -146,6 +178,7 @@ class MissionAndAchievementEngine(
     }
 
     fun listDailyMissions(childContext: ChildContext): List<MissionItemView> {
+        ensureWorldExplorerDailyMission(childContext.ageGroup.name)
         val dailyKey = currentDailyPeriodKey(childContext.familyId)
         val weeklyKey = currentWeeklyPeriodKey(childContext.familyId)
         val missions = db.skillQuestQueries.selectMissionsByAgeGroup(childContext.ageGroup.name).executeAsList()
@@ -229,6 +262,7 @@ class MissionAndAchievementEngine(
                 createdAt = prog.created_at,
                 updatedAt = nowStr
             )
+            progression.evaluateAndSyncLevelUp(childContext.familyId, childContext.childId)
         }
         return txResult
     }

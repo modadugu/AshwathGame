@@ -31,6 +31,17 @@ data class WorldView(
 )
 
 @Serializable
+data class WorldExplorerStatusView(
+    val worldId: String,
+    val worldSlug: String,
+    val worldName: String,
+    val completedForCurrentLevel: Boolean,
+    val passedTodayCount: Int,
+    val hasFreshDailyBonus: Boolean,
+    val isSoftBraked: Boolean
+)
+
+@Serializable
 data class GameCatalogItemView(
     val gameId: String,
     val slug: String,
@@ -48,6 +59,10 @@ data class GameCatalogItemView(
     val difficulty: Difficulty,
     val durationMinutes: Int,
     val rewardTokens: Long,
+    val effectiveRewardTokens: Long = rewardTokens,
+    val dailyBonusTokens: Long = 0L,
+    val isSoftBraked: Boolean = false,
+    val rewardStatusNote: String? = null,
     val questionCount: Int,
     val questionBankSize: Int = questionCount,
     val minimumAccuracyPct: Double,
@@ -117,10 +132,15 @@ data class GameCompletionResultView(
     val accuracyPct: Double,
     val durationSeconds: Long,
     val passed: Boolean,
-    val xpAwarded: Long,
+    val xpAwarded: Long = 0L,
     val newGameLevel: Long,
-    val newGameXp: Long,
+    val newGameXp: Long = 0L,
     val tokensAwarded: Long,
+    val dailyBonusTokens: Long = 0L,
+    val wasSoftBraked: Boolean = false,
+    val rewardBreakdownNote: String = "",
+    val leveledUp: Boolean = false,
+    val lifetimeEarnedTokens: Long = 0L,
     val newAvailableTokens: Long,
     val updatedSkillStatus: MasteryStatus,
     val newlyUnlockedAchievements: List<String>
@@ -166,16 +186,25 @@ data class LearningRecommendationView(
 )
 
 /**
- * Explicitly separates Playful Game Progression (`gameLevel`, `gameXp`) from
- * Academic Learning Progression (`skillNodes`, `skillsNeedingRevision`, `skillsAssessmentReady`)
+ * Explicitly separates Token-Based Adventure Level (`gameLevel`, `lifetimeEarnedTokens`, `worldExplorerStatuses`)
+ * from Academic Learning Progression (`skillNodes`, `skillsNeedingRevision`, `skillsAssessmentReady`)
  * per PRD §5.4.
  */
 @Serializable
 data class ChildProgressOverview(
     val childId: String,
     val gameLevel: Long,
-    val gameXp: Long,
-    val xpForNextGameLevel: Long,
+    val gameXp: Long = 0L,
+    val xpForNextGameLevel: Long = 0L,
+    val lifetimeEarnedTokens: Long = 0L,
+    val tokensPerLevel: Long = 50L,
+    val tokensIntoCurrentLevel: Long = 0L,
+    val tokensRemainingForNextLevel: Long = 50L,
+    val requiredWorldsForNextLevel: Int = 3,
+    val completedWorldsForNextLevel: Int = 0,
+    val worldExplorerStatuses: List<WorldExplorerStatusView> = emptyList(),
+    val levelUpBlockerNote: String? = null,
+    val streakDays: Long = 0L,
     val totalGamesPassed: Long,
     val skillNodes: List<SkillTreeNodeView>,
     val skillsInProgressCount: Int,
@@ -286,7 +315,7 @@ data class MascotStageView(
     val stageNumber: Int,
     val title: String,
     val companionEmoji: String,
-    val minXp: Long,
+    val minTokens: Long,
     val perkText: String,
     val isUnlocked: Boolean,
     val isCurrent: Boolean
@@ -300,10 +329,38 @@ data class MascotProgressionView(
     val totalStages: Int,
     val stageTitle: String,
     val companionEmoji: String,
-    val currentXp: Long,
-    val nextStageXp: Long?,
-    val xpRemainingForNextStage: Long,
+    val currentTokens: Long,
+    val nextStageTokens: Long?,
+    val tokensRemainingForNextStage: Long,
     val stageProgressFraction: Double,
     val cheerMessage: String,
     val stages: List<MascotStageView>
+)
+
+@Serializable
+data class ChildLevelHorizonView(
+    val childId: String,
+    val childName: String,
+    val ageGroup: AgeGroup,
+    val currentLevel: Int,
+    val highestInstalledLevel: Int,
+    val nextTargetStartLevel: Int,
+    val nextTargetEndLevel: Int,
+    val availableChallengesCount: Int
+)
+
+@Serializable
+data class ContentRefreshReportView(
+    val repository: String,
+    val branch: String,
+    val githubReachable: Boolean,
+    val githubPacksChecked: Int,
+    val githubPacksInstalled: Int,
+    val installedPackKeys: List<String>,
+    val adaptiveLevelsAdded: List<Int>,
+    val newChallengesAdded: Int,
+    val totalChallengesNow: Int,
+    val totalQuestionsNow: Int,
+    val childHorizonSummaries: List<String>,
+    val statusMessage: String
 )

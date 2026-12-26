@@ -464,7 +464,10 @@ class TokenLedgerEngine(
             }
             TransactionType.ADMIN_ADJUSTMENT -> {
                 when (direction) {
-                    TransactionDirection.CREDIT -> newAvailable += amount
+                    TransactionDirection.CREDIT -> {
+                        newAvailable += amount
+                        newEarned += amount
+                    }
                     TransactionDirection.DEBIT -> {
                         if (newAvailable < amount) {
                             throw DomainException(DomainError.InsufficientTokens(available = newAvailable, required = amount))

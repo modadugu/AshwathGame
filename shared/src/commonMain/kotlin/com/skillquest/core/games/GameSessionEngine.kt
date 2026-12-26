@@ -20,7 +20,9 @@ import com.skillquest.core.family.FamilyControlEngine
 import com.skillquest.core.missions.MissionAndAchievementEngine
 import com.skillquest.core.ports.ClockPort
 import com.skillquest.core.ports.IdGeneratorPort
+import com.skillquest.core.skills.QuestTokenRewardBreakdown
 import com.skillquest.core.skills.SkillProgressionEngine
+import com.skillquest.core.skills.TokenProgressionCoordinator
 import com.skillquest.core.tokens.DeterministicLedgerKeys
 import com.skillquest.core.tokens.TokenLedgerEngine
 import com.skillquest.db.SkillQuestDatabase
@@ -57,6 +59,7 @@ class GameSessionEngine(
     )
 ) {
     private val json = Json { ignoreUnknownKeys = true }
+    private val progression = TokenProgressionCoordinator(db = db, clock = clock)
 
     fun listWorlds(): List<WorldView> =
         db.skillQuestQueries.selectAllWorlds().executeAsList().map { w ->
@@ -86,6 +89,8 @@ class GameSessionEngine(
             childId = childContext.childId
         ).executeAsList().mapNotNull { runCatching { Difficulty.valueOf(it) }.getOrNull() }.toSet()
 
+        val dailySnapshot = progression.getDailyWorldSnapshot(childContext.familyId, childContext.childId)
+
         return db.skillQuestQueries.selectActiveGamesCatalog().executeAsList().mapNotNull { row ->
             val tpl = TemplateId.valueOf(row.template_id)
             val tplVer = row.template_version.toInt()
@@ -97,6 +102,12 @@ class GameSessionEngine(
             val difficulty = Difficulty.valueOf(row.difficulty)
             if (allowedDifficulties.isNotEmpty() && difficulty !in allowedDifficulties) return@mapNotNull null
             if (worldSlug != null && row.world_slug != worldSlug) return@mapNotNull null
+
+            val breakdown = progression.computeQuestTokenReward(
+                baseTokens = row.reward_tokens,
+                worldSlug = row.world_slug,
+                snapshot = dailySnapshot
+            )
 
             GameCatalogItemView(
                 gameId = row.game_id,
@@ -115,6 +126,10 @@ class GameSessionEngine(
                 difficulty = difficulty,
                 durationMinutes = row.duration_minutes.toInt(),
                 rewardTokens = row.reward_tokens,
+                effectiveRewardTokens = breakdown.effectiveTokens,
+                dailyBonusTokens = breakdown.dailyBonusTokens,
+                isSoftBraked = breakdown.isSoftBraked,
+                rewardStatusNote = breakdown.statusNote,
                 questionCount = minOf(row.question_count.toInt(), DEFAULT_SESSION_QUESTION_COUNT),
                 questionBankSize = row.question_count.toInt(),
                 minimumAccuracyPct = row.minimum_accuracy,
@@ -449,7 +464,7 @@ class GameSessionEngine(
             sessionId = sessionId
         ).executeAsOneOrNull()
         if (existingResult != null) {
-            val childRow = db.skillQuestQueries.selectChildById(childContext.familyId, childContext.childId).executeAsOne()
+            val rule = progression.ensureProgressionRule(childContext.familyId, childContext.childId)
             val walletRow = db.skillQuestQueries.selectWalletByChild(childContext.familyId, childContext.childId).executeAsOne()
             val skillRow = db.skillQuestQueries.selectChildSkillProgress(childContext.familyId, childContext.childId, game.primary_skill_id).executeAsOneOrNull()
             return DomainResult.Success(
@@ -462,10 +477,15 @@ class GameSessionEngine(
                     accuracyPct = existingResult.accuracy_pct,
                     durationSeconds = existingResult.duration_seconds,
                     passed = existingResult.passed == 1L,
-                    xpAwarded = existingResult.xp_awarded,
-                    newGameLevel = childRow.game_level,
-                    newGameXp = childRow.game_xp,
+                    xpAwarded = 0L,
+                    newGameLevel = rule.adventure_level,
+                    newGameXp = walletRow.total_earned,
                     tokensAwarded = existingResult.tokens_awarded,
+                    dailyBonusTokens = 0L,
+                    wasSoftBraked = false,
+                    rewardBreakdownNote = "",
+                    leveledUp = false,
+                    lifetimeEarnedTokens = walletRow.total_earned,
                     newAvailableTokens = walletRow.available_balance,
                     updatedSkillStatus = skillRow?.mastery_status?.let { MasteryStatus.valueOf(it) } ?: MasteryStatus.NOT_STARTED,
                     newlyUnlockedAchievements = emptyList()
@@ -492,11 +512,27 @@ class GameSessionEngine(
         val durationSec = ((clock.monotonicMillis() - session.started_monotonic_ms) / 1000L).coerceAtLeast(1L)
         val independentNoHints = sessionQuestions.all { it.hints_used == 0L }
 
-        val xpDelta = if (passed) 35L else 10L
-        val tokensToAward = if (passed) version.reward_tokens else 0L
+        val gameWorldSlug = db.skillQuestQueries.selectAllWorlds().executeAsList()
+            .firstOrNull { it.id == game.world_id }?.slug ?: ""
+        val dailyBefore = progression.getDailyWorldSnapshot(childContext.familyId, childContext.childId)
+        val rewardBreakdown = if (passed) {
+            progression.computeQuestTokenReward(
+                baseTokens = version.reward_tokens,
+                worldSlug = gameWorldSlug,
+                snapshot = dailyBefore
+            )
+        } else {
+            QuestTokenRewardBreakdown(0L, 0L, 0L, false, null)
+        }
+        val tokensToAward = rewardBreakdown.effectiveTokens
 
         // 1. Award tokens first via TokenLedgerEngine if passed (idempotent deterministic key!)
         if (tokensToAward > 0L) {
+            val bonusSuffix = when {
+                rewardBreakdown.dailyBonusTokens > 0L -> " (includes +${rewardBreakdown.dailyBonusTokens} Fresh World Daily Bonus)"
+                rewardBreakdown.isSoftBraked -> " (same-world rest rate)"
+                else -> ""
+            }
             when (val earnRes = tokens.postSystemEarn(
                 familyId = childContext.familyId,
                 childId = childContext.childId,
@@ -504,17 +540,18 @@ class GameSessionEngine(
                 sourceActivity = "GAME_COMPLETE",
                 sourceEntityId = sessionId,
                 idempotencyKey = DeterministicLedgerKeys.earnGameSession(sessionId),
-                note = "Passed ${game.title} ($accuracyPct%)"
+                note = "Passed ${game.title} ($accuracyPct%)$bonusSuffix"
             )) {
                 is DomainResult.Failure -> return earnRes
                 is DomainResult.Success -> Unit
             }
         }
 
-        // 2. Finalize session, game_results, game_xp/level, decoupled SkillProgressionEngine, missions & achievements atomically
+        // 2. Finalize session, game_results, token-based adventure level, decoupled SkillProgressionEngine, missions & achievements atomically
         val nowStr = clock.nowUtc().toString()
-        var newGameXp = 0L
-        var newGameLevel = 1L
+        var newAdventureLevel = 0L
+        var leveledUp = false
+        var lifetimeTokens = 0L
         var updatedSkillStatus = MasteryStatus.NOT_STARTED
         var unlockedAchievements: List<String> = emptyList()
 
@@ -525,8 +562,6 @@ class GameSessionEngine(
             }
 
             val childRow = db.skillQuestQueries.selectChildById(childContext.familyId, childContext.childId).executeAsOne()
-            newGameXp = childRow.game_xp + xpDelta
-            newGameLevel = 1L + (newGameXp / 100L)
 
             db.skillQuestQueries.markGameSessionCompleted(
                 completedAt = nowStr,
@@ -545,20 +580,18 @@ class GameSessionEngine(
                 accuracyPct = accuracyPct,
                 durationSeconds = durationSec,
                 passed = if (passed) 1L else 0L,
-                xpAwarded = xpDelta,
+                xpAwarded = 0L,
                 tokensAwarded = tokensToAward,
                 createdAt = nowStr
             )
 
-            db.skillQuestQueries.updateChildGameXpAndLevel(
-                gameXp = newGameXp,
-                gameLevel = newGameLevel,
-                updatedAt = nowStr,
-                familyId = childContext.familyId,
-                childId = childContext.childId
-            )
+            // Sync token-based Adventure Level + Multi-World Gate (after game_results is inserted so this world counts!)
+            val levelSync = progression.evaluateAndSyncLevelUp(childContext.familyId, childContext.childId)
+            newAdventureLevel = levelSync.adventureLevel
+            leveledUp = levelSync.leveledUp
+            lifetimeTokens = levelSync.lifetimeEarnedTokens
 
-            // Independent Academic Skill Progression update (never writes game_level; game_level never writes mastery!)
+            // Independent Academic Skill Progression update (never writes adventure level; adventure level never writes mastery!)
             updatedSkillStatus = skillEngine.recordChallengeAttemptInTx(
                 familyId = childContext.familyId,
                 childId = childContext.childId,
@@ -585,9 +618,14 @@ class GameSessionEngine(
             }
         }
 
-        val finalChild = db.skillQuestQueries.selectChildById(childContext.familyId, childContext.childId).executeAsOne()
         val finalWallet = db.skillQuestQueries.selectWalletByChild(childContext.familyId, childContext.childId).executeAsOne()
         val finalSkill = db.skillQuestQueries.selectChildSkillProgress(childContext.familyId, childContext.childId, game.primary_skill_id).executeAsOneOrNull()
+        val breakdownNote = when {
+            !passed -> "Keep practicing and try again to earn tokens!"
+            rewardBreakdown.dailyBonusTokens > 0L -> "+${rewardBreakdown.baseTokens} quest + ${rewardBreakdown.dailyBonusTokens} 🔥 Daily Fresh World Bonus!"
+            rewardBreakdown.isSoftBraked -> "1 🪙 (3+ in a row in this world today — play another world for full tokens!)"
+            else -> "+$tokensToAward tokens added to your Adventure Total!"
+        }
 
         return DomainResult.Success(
             GameCompletionResultView(
@@ -599,12 +637,235 @@ class GameSessionEngine(
                 accuracyPct = accuracyPct,
                 durationSeconds = durationSec,
                 passed = passed,
-                xpAwarded = xpDelta,
-                newGameLevel = finalChild.game_level,
-                newGameXp = finalChild.game_xp,
+                xpAwarded = 0L,
+                newGameLevel = newAdventureLevel,
+                newGameXp = finalWallet.total_earned,
                 tokensAwarded = tokensToAward,
+                dailyBonusTokens = rewardBreakdown.dailyBonusTokens,
+                wasSoftBraked = rewardBreakdown.isSoftBraked,
+                rewardBreakdownNote = breakdownNote,
+                leveledUp = leveledUp,
+                lifetimeEarnedTokens = finalWallet.total_earned,
                 newAvailableTokens = finalWallet.available_balance,
                 updatedSkillStatus = finalSkill?.mastery_status?.let { MasteryStatus.valueOf(it) } ?: updatedSkillStatus,
+                newlyUnlockedAchievements = unlockedAchievements
+            )
+        )
+    }
+
+    /**
+     * Completes an interactive hands-on mini-game (Clock Builder, Path Coder, Word Builder,
+     * Flip & Match, Balance Scale, Bucket Sort, Order Ladder, Pattern Flash, Mini Sudoku)
+     * through the exact same token ledger, Fresh-World Daily Bonus, Same-World Soft Brake,
+     * Multi-World Level-Up Gate, Daily Explorer Mission, and Achievement pipelines.
+     */
+    suspend fun completeInteractiveChallenge(
+        childContext: ChildContext,
+        challengeId: String,
+        challengeTitle: String,
+        worldSlug: String,
+        difficulty: Difficulty,
+        roundsTotal: Int,
+        roundsCorrect: Int,
+        durationSeconds: Long,
+        sessionNonce: String
+    ): DomainResult<GameCompletionResultView> {
+        when (val clockCheck = familyEngine.checkAndRecordClockHealth()) {
+            is DomainResult.Failure -> return clockCheck
+            is DomainResult.Success -> Unit
+        }
+
+        val safeTotal = roundsTotal.coerceAtLeast(1)
+        val safeCorrect = roundsCorrect.coerceIn(0, safeTotal)
+        val incorrectCount = safeTotal - safeCorrect
+        val accuracyPct = ((safeCorrect.toDouble() * 1000.0) / safeTotal.toDouble()).roundToInt() / 10.0
+        val passed = accuracyPct >= 60.0
+        val safeDuration = durationSeconds.coerceAtLeast(1L)
+        val sessionId = "interactive-${challengeId.trim()}-${sessionNonce.trim()}"
+
+        // Idempotent fast-path if already completed
+        val existingResult = db.skillQuestQueries.selectGameResultBySession(
+            familyId = childContext.familyId,
+            sessionId = sessionId
+        ).executeAsOneOrNull()
+        if (existingResult != null) {
+            val rule = progression.ensureProgressionRule(childContext.familyId, childContext.childId)
+            val walletRow = db.skillQuestQueries.selectWalletByChild(childContext.familyId, childContext.childId).executeAsOne()
+            return DomainResult.Success(
+                GameCompletionResultView(
+                    sessionId = sessionId,
+                    gameTitle = challengeTitle,
+                    totalQuestions = safeTotal,
+                    correctCount = existingResult.correct_count.toInt(),
+                    incorrectCount = existingResult.incorrect_count.toInt(),
+                    accuracyPct = existingResult.accuracy_pct,
+                    durationSeconds = existingResult.duration_seconds,
+                    passed = existingResult.passed == 1L,
+                    xpAwarded = 0L,
+                    newGameLevel = rule.adventure_level,
+                    newGameXp = walletRow.total_earned,
+                    tokensAwarded = existingResult.tokens_awarded,
+                    dailyBonusTokens = 0L,
+                    wasSoftBraked = false,
+                    rewardBreakdownNote = "",
+                    leveledUp = false,
+                    lifetimeEarnedTokens = walletRow.total_earned,
+                    newAvailableTokens = walletRow.available_balance,
+                    updatedSkillStatus = MasteryStatus.IN_PROGRESS,
+                    newlyUnlockedAchievements = emptyList()
+                )
+            )
+        }
+
+        // Resolve a representative active game version in the target world so FK joins to `worlds` work seamlessly
+        val catalog = db.skillQuestQueries.selectActiveGamesCatalog().executeAsList()
+        val anchorGame = catalog.firstOrNull {
+            it.world_slug == worldSlug && it.game_age_group == childContext.ageGroup.name
+        } ?: catalog.firstOrNull { it.world_slug == worldSlug }
+            ?: catalog.firstOrNull()
+            ?: return DomainResult.Failure(DomainError.NotFound("No installed worlds available"))
+
+        val baseTokens = when (difficulty) {
+            Difficulty.EASY -> 4L
+            Difficulty.MEDIUM -> 6L
+            Difficulty.HARD -> 9L
+            Difficulty.EXPERT -> 10L
+        }
+        val dailyBefore = progression.getDailyWorldSnapshot(childContext.familyId, childContext.childId)
+        val rewardBreakdown = if (passed) {
+            progression.computeQuestTokenReward(
+                baseTokens = baseTokens,
+                worldSlug = anchorGame.world_slug,
+                snapshot = dailyBefore
+            )
+        } else {
+            QuestTokenRewardBreakdown(0L, 0L, 0L, false, null)
+        }
+        val tokensToAward = rewardBreakdown.effectiveTokens
+
+        if (tokensToAward > 0L) {
+            val bonusSuffix = when {
+                rewardBreakdown.dailyBonusTokens > 0L -> " (includes +${rewardBreakdown.dailyBonusTokens} Fresh World Daily Bonus)"
+                rewardBreakdown.isSoftBraked -> " (same-world rest rate)"
+                else -> ""
+            }
+            when (val earnRes = tokens.postSystemEarn(
+                familyId = childContext.familyId,
+                childId = childContext.childId,
+                amount = tokensToAward,
+                sourceActivity = "INTERACTIVE_CHALLENGE",
+                sourceEntityId = sessionId,
+                idempotencyKey = DeterministicLedgerKeys.earnGameSession(sessionId),
+                note = "Completed $challengeTitle ($accuracyPct%)$bonusSuffix"
+            )) {
+                is DomainResult.Failure -> return earnRes
+                is DomainResult.Success -> Unit
+            }
+        }
+
+        val nowStr = clock.nowUtc().toString()
+        var newAdventureLevel = 0L
+        var leveledUp = false
+        var unlockedAchievements: List<String> = emptyList()
+        var updatedSkillStatus = MasteryStatus.IN_PROGRESS
+
+        db.transaction {
+            if (db.skillQuestQueries.selectGameResultBySession(childContext.familyId, sessionId).executeAsOneOrNull() != null) {
+                return@transaction
+            }
+
+            val childRow = db.skillQuestQueries.selectChildById(childContext.familyId, childContext.childId).executeAsOne()
+
+            db.skillQuestQueries.insertGameSession(
+                id = sessionId,
+                familyId = childContext.familyId,
+                childId = childContext.childId,
+                gameVersionId = anchorGame.version_id,
+                startedAt = nowStr,
+                startedMonotonicMs = (clock.monotonicMillis() - safeDuration * 1000L).coerceAtLeast(0L),
+                createdAt = nowStr,
+                updatedAt = nowStr
+            )
+            db.skillQuestQueries.markGameSessionCompleted(
+                completedAt = nowStr,
+                updatedAt = nowStr,
+                familyId = childContext.familyId,
+                sessionId = sessionId
+            )
+            db.skillQuestQueries.insertGameResult(
+                id = ids.newUuid(),
+                familyId = childContext.familyId,
+                childId = childContext.childId,
+                sessionId = sessionId,
+                correctCount = safeCorrect.toLong(),
+                incorrectCount = incorrectCount.toLong(),
+                accuracyPct = accuracyPct,
+                durationSeconds = safeDuration,
+                passed = if (passed) 1L else 0L,
+                xpAwarded = 0L,
+                tokensAwarded = tokensToAward,
+                createdAt = nowStr
+            )
+
+            val levelSync = progression.evaluateAndSyncLevelUp(childContext.familyId, childContext.childId)
+            newAdventureLevel = levelSync.adventureLevel
+            leveledUp = levelSync.leveledUp
+
+            updatedSkillStatus = skillEngine.recordChallengeAttemptInTx(
+                familyId = childContext.familyId,
+                childId = childContext.childId,
+                skillId = anchorGame.skill_id,
+                challengeType = "INTERACTIVE_${challengeId.uppercase()}",
+                correctCount = safeCorrect,
+                incorrectCount = incorrectCount,
+                durationSeconds = safeDuration,
+                independentNoHints = true,
+                passedChallenge = passed
+            )
+
+            if (passed) {
+                missionEngine.recordPassedGameMissionsInTx(
+                    familyId = childContext.familyId,
+                    childId = childContext.childId,
+                    ageGroupName = childRow.age_group
+                )
+                unlockedAchievements = missionEngine.evaluateAchievementsInTx(
+                    familyId = childContext.familyId,
+                    childId = childContext.childId,
+                    latestAccuracyPct = accuracyPct
+                )
+            }
+        }
+
+        val finalWallet = db.skillQuestQueries.selectWalletByChild(childContext.familyId, childContext.childId).executeAsOne()
+        val breakdownNote = when {
+            !passed -> "Great try! Score 60%+ to earn tokens."
+            rewardBreakdown.dailyBonusTokens > 0L -> "+${rewardBreakdown.baseTokens} interactive + ${rewardBreakdown.dailyBonusTokens} 🔥 Daily Fresh World Bonus!"
+            rewardBreakdown.isSoftBraked -> "1 🪙 (3+ in a row in this world today — play another world for full tokens!)"
+            else -> "+$tokensToAward tokens added to your Adventure Total!"
+        }
+
+        return DomainResult.Success(
+            GameCompletionResultView(
+                sessionId = sessionId,
+                gameTitle = challengeTitle,
+                totalQuestions = safeTotal,
+                correctCount = safeCorrect,
+                incorrectCount = incorrectCount,
+                accuracyPct = accuracyPct,
+                durationSeconds = safeDuration,
+                passed = passed,
+                xpAwarded = 0L,
+                newGameLevel = newAdventureLevel,
+                newGameXp = finalWallet.total_earned,
+                tokensAwarded = tokensToAward,
+                dailyBonusTokens = rewardBreakdown.dailyBonusTokens,
+                wasSoftBraked = rewardBreakdown.isSoftBraked,
+                rewardBreakdownNote = breakdownNote,
+                leveledUp = leveledUp,
+                lifetimeEarnedTokens = finalWallet.total_earned,
+                newAvailableTokens = finalWallet.available_balance,
+                updatedSkillStatus = updatedSkillStatus,
                 newlyUnlockedAchievements = unlockedAchievements
             )
         )

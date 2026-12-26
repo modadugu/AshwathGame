@@ -661,8 +661,8 @@ class Phase0BFoundationTest {
         assertNotNull(packFile, "Bundled starter pack must exist")
         val validReport = authority.contentValidator.validateJson(packFile.readText(Charsets.UTF_8))
         assertTrue(validReport.isValid, "Starter pack failed validation: ${validReport.errors}")
-        assertEquals(4, validReport.pack?.worlds?.size)
-        assertEquals(72, validReport.pack?.games?.size)
+        assertEquals(5, validReport.pack?.worlds?.size)
+        assertEquals(150, validReport.pack?.games?.size)
         assertTrue(validReport.pack!!.games.all { it.questions.size in 12..15 })
 
         // 3. Reject unsupported templateVersion, excessive token reward (>50), and missing answer key

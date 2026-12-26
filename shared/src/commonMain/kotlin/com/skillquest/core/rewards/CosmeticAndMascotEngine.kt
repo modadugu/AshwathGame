@@ -54,7 +54,7 @@ class CosmeticAndMascotEngine(
             CosmeticDefinition("badge-rocket-scholar", CosmeticCategory.TITLE_BADGE, "Rocket Scholar", "Blasting through every world", "🚀", 25L),
             CosmeticDefinition("badge-logic-dragon", CosmeticCategory.TITLE_BADGE, "Logic Master", "Unstoppable puzzle solver", "🐉", 35L),
             CosmeticDefinition("badge-rainbow-genius", CosmeticCategory.TITLE_BADGE, "Rainbow Genius", "Bright ideas across all skills", "🦄", 50L),
-            CosmeticDefinition("badge-grand-champion", CosmeticCategory.TITLE_BADGE, "Grand Champion", "Elite SkillQuest legend title", "🏆", 75L),
+            CosmeticDefinition("badge-grand-champion", CosmeticCategory.TITLE_BADGE, "Grand Champion", "Elite Clocky the Finder legend title", "🏆", 75L),
 
             // Hero Header Card Themes
             CosmeticDefinition("theme-volcano", CosmeticCategory.CARD_THEME, "Volcano Sunset", "Fiery orange & berry hero glow", "🌋", 20L),
@@ -63,9 +63,9 @@ class CosmeticAndMascotEngine(
             CosmeticDefinition("theme-aurora", CosmeticCategory.CARD_THEME, "Aurora Rainbow", "Shimmering emerald, gold & pink", "🌈", 55L)
         )
 
-        private val STAGE_THRESHOLDS = listOf(0L, 100L, 250L, 500L, 900L)
+        private val STAGE_THRESHOLDS = listOf(50L, 150L, 350L, 650L, 1000L)
         private val STAGE_PERKS = listOf(
-            "Starts your adventure journey",
+            "Evolves into Stage 1 Companion",
             "Unlocks Stage 2 Buddy Aura",
             "Supercharged Quest Companion",
             "Galactic Explorer Companion",
@@ -277,17 +277,18 @@ class CosmeticAndMascotEngine(
             ?: return DomainResult.Failure(DomainError.NotFound("Child $childId not found"))
         val avatarKey = child.avatar_preset_id
         val species = SPECIES_BY_AVATAR[avatarKey] ?: SPECIES_BY_AVATAR.getValue("fox-explorer")
-        val xp = child.game_xp.coerceAtLeast(0L)
+        val lifetimeTokens = db.skillQuestQueries.selectWalletByChild(familyId = familyId, childId = childId)
+            .executeAsOneOrNull()?.total_earned?.coerceAtLeast(0L) ?: 0L
 
-        var currentIdx = 0
+        var currentIdx = -1
         for (i in STAGE_THRESHOLDS.indices) {
-            if (xp >= STAGE_THRESHOLDS[i]) currentIdx = i
+            if (lifetimeTokens >= STAGE_THRESHOLDS[i]) currentIdx = i
         }
-        val nextXp = if (currentIdx + 1 < STAGE_THRESHOLDS.size) STAGE_THRESHOLDS[currentIdx + 1] else null
-        val currentFloor = STAGE_THRESHOLDS[currentIdx]
-        val remaining = if (nextXp != null) (nextXp - xp).coerceAtLeast(0L) else 0L
-        val fraction = if (nextXp != null && nextXp > currentFloor) {
-            ((xp - currentFloor).toDouble() / (nextXp - currentFloor).toDouble()).coerceIn(0.0, 1.0)
+        val nextTokens = if (currentIdx + 1 < STAGE_THRESHOLDS.size) STAGE_THRESHOLDS[currentIdx + 1] else null
+        val currentFloor = if (currentIdx >= 0) STAGE_THRESHOLDS[currentIdx] else 0L
+        val remaining = if (nextTokens != null) (nextTokens - lifetimeTokens).coerceAtLeast(0L) else 0L
+        val fraction = if (nextTokens != null && nextTokens > currentFloor) {
+            ((lifetimeTokens - currentFloor).toDouble() / (nextTokens - currentFloor).toDouble()).coerceIn(0.0, 1.0)
         } else {
             1.0
         }
@@ -297,32 +298,36 @@ class CosmeticAndMascotEngine(
                 stageNumber = i + 1,
                 title = species.stageTitles[i],
                 companionEmoji = species.stageEmojis[i],
-                minXp = STAGE_THRESHOLDS[i],
+                minTokens = STAGE_THRESHOLDS[i],
                 perkText = STAGE_PERKS[i],
-                isUnlocked = xp >= STAGE_THRESHOLDS[i],
+                isUnlocked = lifetimeTokens >= STAGE_THRESHOLDS[i],
                 isCurrent = i == currentIdx
             )
         }
 
+        val stageNumber = currentIdx + 1
+        val stageTitle = if (currentIdx >= 0) species.stageTitles[currentIdx] else "Starter ${species.speciesName}"
+        val companionEmoji = if (currentIdx >= 0) species.stageEmojis[currentIdx] else species.stageEmojis[0]
         val cheer = when (currentIdx) {
-            0 -> "Complete quests to help your ${species.stageTitles[0]} evolve!"
+            -1 -> "Earn 50 tokens across worlds to evolve into ${species.stageTitles[0]}!"
+            0 -> "Stage 1 unlocked! Keep earning tokens to evolve your ${species.stageTitles[0]}!"
             1 -> "Awesome! Your ${species.stageTitles[1]} is powering up fast!"
-            2 -> "Whoa! ${species.stageTitles[2]} is glowing with Adventure XP!"
+            2 -> "Whoa! ${species.stageTitles[2]} is glowing with earned tokens!"
             3 -> "Incredible! One more evolution to reach Mythic Legend!"
-            else -> "Max Evolution! Your ${species.stageTitles[4]} is a true SkillQuest Legend!"
+            else -> "Max Evolution! Your ${species.stageTitles[4]} is a true Clocky the Finder Legend!"
         }
 
         return DomainResult.Success(
             MascotProgressionView(
                 avatarKey = species.avatarKey,
                 speciesName = species.speciesName,
-                stageNumber = currentIdx + 1,
+                stageNumber = stageNumber,
                 totalStages = STAGE_THRESHOLDS.size,
-                stageTitle = species.stageTitles[currentIdx],
-                companionEmoji = species.stageEmojis[currentIdx],
-                currentXp = xp,
-                nextStageXp = nextXp,
-                xpRemainingForNextStage = remaining,
+                stageTitle = stageTitle,
+                companionEmoji = companionEmoji,
+                currentTokens = lifetimeTokens,
+                nextStageTokens = nextTokens,
+                tokensRemainingForNextStage = remaining,
                 stageProgressFraction = fraction,
                 cheerMessage = cheer,
                 stages = stages

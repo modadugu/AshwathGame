@@ -25,6 +25,7 @@ import com.skillquest.core.domain.SubjectProficiencyInput
 import com.skillquest.core.ports.ClockPort
 import com.skillquest.core.ports.DeviceControlAdapter
 import com.skillquest.core.ports.IdGeneratorPort
+import com.skillquest.core.skills.TokenProgressionCoordinator
 import com.skillquest.db.SkillQuestDatabase
 import kotlinx.datetime.Instant
 import kotlinx.serialization.builtins.serializer
@@ -322,7 +323,7 @@ class FamilyControlEngine(
         val profileId = ids.newUuid()
         val walletId = ids.newUuid()
         val policyId = ids.newUuid()
-        val audioDefault = if (ageGroup == AgeGroup.EXPLORER_4_6) 1L else 0L
+        val audioDefault = if (ageGroup == AgeGroup.EXPLORER_4_6 || ageGroup == AgeGroup.BUILDER_6_7) 1L else 0L
 
         return try {
             db.transactionWithResult {
@@ -408,6 +409,15 @@ class FamilyControlEngine(
                     createdAt = nowStr
                 )
 
+                db.skillQuestQueries.upsertChildProgressionRule(
+                    familyId = parentContext.familyId,
+                    childId = childId,
+                    adventureLevel = 0L,
+                    requiredWorldsPerLevel = TokenProgressionCoordinator.DEFAULT_REQUIRED_WORLDS_PER_LEVEL.toLong(),
+                    levelStartedAt = "1970-01-01T00:00:00Z",
+                    updatedAt = nowStr
+                )
+
                 DomainResult.Success(
                     ChildSummary(
                         id = childId,
@@ -419,7 +429,7 @@ class FamilyControlEngine(
                         avatarPresetId = avatarPresetId,
                         audioInstructionsEnabled = audioDefault == 1L,
                         gameXp = 0L,
-                        gameLevel = 1L,
+                        gameLevel = 0L,
                         streakDays = 0L,
                         weeklyGoalMinutes = 60L
                     )
@@ -430,8 +440,12 @@ class FamilyControlEngine(
         }
     }
 
-    fun listChildren(familyId: String): List<ChildSummary> =
-        db.skillQuestQueries.selectActiveChildrenByFamily(familyId).executeAsList().map { row ->
+    fun listChildren(familyId: String): List<ChildSummary> {
+        val progression = TokenProgressionCoordinator(db = db, clock = clock)
+        return db.skillQuestQueries.selectActiveChildrenByFamily(familyId).executeAsList().map { row ->
+            val rule = progression.ensureProgressionRule(row.family_id, row.id)
+            val totalEarned = db.skillQuestQueries.selectWalletByChild(row.family_id, row.id)
+                .executeAsOneOrNull()?.total_earned ?: 0L
             ChildSummary(
                 id = row.id,
                 familyId = row.family_id,
@@ -441,12 +455,119 @@ class FamilyControlEngine(
                 gradeLevel = row.grade_level,
                 avatarPresetId = row.avatar_preset_id,
                 audioInstructionsEnabled = row.audio_instructions_enabled == 1L,
-                gameXp = row.game_xp,
-                gameLevel = row.game_level,
+                gameXp = totalEarned,
+                gameLevel = rule.adventure_level,
                 streakDays = row.streak_days,
                 weeklyGoalMinutes = row.weekly_goal_minutes
             )
         }
+    }
+
+    fun getRequiredWorldsPerLevel(familyId: String, childId: String): Int {
+        return TokenProgressionCoordinator(db = db, clock = clock).getRequiredWorldsPerLevel(familyId, childId)
+    }
+
+    fun setRequiredWorldsPerLevel(
+        parentContext: ParentContext,
+        childId: String,
+        requiredWorlds: Int
+    ): DomainResult<Int> {
+        val now = clock.nowUtc()
+        if (parentContext.isExpired(now)) {
+            return DomainResult.Failure(DomainError.ParentSessionExpired())
+        }
+        val clamped = TokenProgressionCoordinator(db = db, clock = clock)
+            .setRequiredWorldsPerLevel(parentContext.familyId, childId, requiredWorlds)
+        db.skillQuestQueries.insertAuditLog(
+            id = ids.newUuid(),
+            familyId = parentContext.familyId,
+            actor = "PARENT:${parentContext.parentId}",
+            action = "PROGRESSION_WORLDS_RULE_UPDATED",
+            resourceType = "CHILD",
+            resourceId = childId,
+            beforeJson = null,
+            afterJson = """{"requiredWorldsPerLevel":$clamped}""",
+            createdAt = now.toString()
+        )
+        return DomainResult.Success(clamped)
+    }
+
+    fun updateChildProfileByParent(
+        parentContext: ParentContext,
+        childId: String,
+        displayName: String,
+        ageGroup: AgeGroup,
+        gradeLevel: String
+    ): DomainResult<ChildSummary> {
+        val now = clock.nowUtc()
+        if (parentContext.isExpired(now)) {
+            return DomainResult.Failure(DomainError.ParentSessionExpired())
+        }
+        val cleanName = displayName.trim()
+        if (cleanName.isBlank()) {
+            return DomainResult.Failure(DomainError.Validation("displayName", "Child name cannot be empty"))
+        }
+        val cleanGrade = gradeLevel.trim().ifBlank { "1" }
+        val existing = db.skillQuestQueries.selectChildById(parentContext.familyId, childId).executeAsOneOrNull()
+            ?: return DomainResult.Failure(DomainError.NotFound("Child profile not found"))
+        val nowStr = now.toString()
+        db.transaction {
+            db.skillQuestQueries.updateChildInfoByParent(
+                displayName = cleanName,
+                ageGroup = ageGroup.name,
+                gradeLevel = cleanGrade,
+                updatedAt = nowStr,
+                familyId = parentContext.familyId,
+                childId = childId
+            )
+            db.skillQuestQueries.insertAuditLog(
+                id = ids.newUuid(),
+                familyId = parentContext.familyId,
+                actor = "PARENT:${parentContext.parentId}",
+                action = "CHILD_UPDATED",
+                resourceType = "CHILD",
+                resourceId = childId,
+                beforeJson = """{"displayName":"${existing.display_name}","ageGroup":"${existing.age_group}","gradeLevel":"${existing.grade_level}"}""",
+                afterJson = """{"displayName":"$cleanName","ageGroup":"${ageGroup.name}","gradeLevel":"$cleanGrade"}""",
+                createdAt = nowStr
+            )
+        }
+        val updated = listChildren(parentContext.familyId).firstOrNull { it.id == childId }
+            ?: return DomainResult.Failure(DomainError.NotFound("Updated child profile not found"))
+        return DomainResult.Success(updated)
+    }
+
+    fun archiveChildProfileByParent(
+        parentContext: ParentContext,
+        childId: String
+    ): DomainResult<Unit> {
+        val now = clock.nowUtc()
+        if (parentContext.isExpired(now)) {
+            return DomainResult.Failure(DomainError.ParentSessionExpired())
+        }
+        val existing = db.skillQuestQueries.selectChildById(parentContext.familyId, childId).executeAsOneOrNull()
+            ?: return DomainResult.Failure(DomainError.NotFound("Child profile not found"))
+        val nowStr = now.toString()
+        db.transaction {
+            db.skillQuestQueries.archiveChildByParent(
+                updatedAt = nowStr,
+                familyId = parentContext.familyId,
+                childId = childId
+            )
+            db.skillQuestQueries.insertAuditLog(
+                id = ids.newUuid(),
+                familyId = parentContext.familyId,
+                actor = "PARENT:${parentContext.parentId}",
+                action = "CHILD_ARCHIVED",
+                resourceType = "CHILD",
+                resourceId = childId,
+                beforeJson = """{"displayName":"${existing.display_name}","status":"ACTIVE"}""",
+                afterJson = """{"status":"ARCHIVED"}""",
+                createdAt = nowStr
+            )
+        }
+        return DomainResult.Success(Unit)
+    }
 
     fun getParentalPolicy(familyId: String, childId: String): DomainResult<ParentalPolicySummary> {
         val row = db.skillQuestQueries.selectParentalPolicyByChild(familyId = familyId, childId = childId)

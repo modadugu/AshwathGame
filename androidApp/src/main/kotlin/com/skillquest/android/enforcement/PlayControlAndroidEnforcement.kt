@@ -49,6 +49,30 @@ object AndroidEnforcementRuntime {
     val activeSessionPackage = AtomicReference<String?>(null)
     val activeSessionMonotonicEndMs = AtomicReference<Long>(0L)
     val activeSessionId = AtomicReference<String?>(null)
+    val tempUnlockMonotonicEndMs = AtomicReference<Long>(0L)
+    val tempUnlockDurationMinutes = AtomicReference<Int>(0)
+
+    fun startTemporaryUnlock(durationMinutes: Int) {
+        val clamped = durationMinutes.coerceIn(1, 240)
+        tempUnlockDurationMinutes.set(clamped)
+        tempUnlockMonotonicEndMs.set(SystemClock.elapsedRealtime() + clamped * 60_000L)
+    }
+
+    fun endTemporaryUnlock() {
+        tempUnlockMonotonicEndMs.set(0L)
+        tempUnlockDurationMinutes.set(0)
+    }
+
+    fun remainingTemporaryUnlockSeconds(): Int {
+        val end = tempUnlockMonotonicEndMs.get()
+        if (end <= 0L) return 0
+        val remMs = end - SystemClock.elapsedRealtime()
+        if (remMs <= 0L) {
+            endTemporaryUnlock()
+            return 0
+        }
+        return ((remMs + 999L) / 1000L).toInt()
+    }
 }
 
 /**
@@ -105,7 +129,7 @@ class PlayControlMonitorService : Service() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         ensureNotificationChannel()
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("SkillQuest PlayControl Active")
+            .setContentTitle("Clocky the Finder PlayControl Active")
             .setContentText("Monitoring approved entertainment app allowances")
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setOngoing(true)
@@ -139,6 +163,17 @@ class PlayControlMonitorService : Service() {
             AndroidEnforcementRuntime.activeSessionPackage.set(null)
             AndroidEnforcementRuntime.activeSessionId.set(null)
             AndroidEnforcementRuntime.activeSessionMonotonicEndMs.set(0L)
+        }
+
+        // Check parent temporary unlock lift (auto-relocks on monotonic expiration)
+        val tempEndMono = AndroidEnforcementRuntime.tempUnlockMonotonicEndMs.get()
+        if (tempEndMono > 0L) {
+            if (nowMono < tempEndMono) {
+                dismissLockOverlay()
+                return
+            } else {
+                AndroidEnforcementRuntime.endTemporaryUnlock()
+            }
         }
 
         val restricted = AndroidEnforcementRuntime.restrictedPackages.get()
@@ -187,14 +222,14 @@ class PlayControlMonitorService : Service() {
                 gravity = Gravity.CENTER
             }
             val sub = TextView(context).apply {
-                text = "Complete learning quests in SkillQuest to earn tokens and unlock $blockedPackage."
+                text = "Complete learning quests in Clocky the Finder to earn tokens and unlock $blockedPackage."
                 textSize = 16f
                 setTextColor(Color.parseColor("#CBD5E1"))
                 gravity = Gravity.CENTER
                 setPadding(0, 24, 0, 36)
             }
             val btn = Button(context).apply {
-                text = "Return to SkillQuest"
+                text = "Return to Clocky the Finder"
                 setOnClickListener {
                     val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

@@ -24,7 +24,11 @@ class ContentPackInstaller(
 ) {
     private val json = Json { encodeDefaults = true }
 
-    fun installBundledPackJson(rawJson: String): DomainResult<ContentPackDto> {
+    fun installBundledPackJson(rawJson: String): DomainResult<ContentPackDto> =
+        installPackJson(rawJson = rawJson, source = "BUNDLED")
+
+    fun installPackJson(rawJson: String, source: String = "BUNDLED"): DomainResult<ContentPackDto> {
+        val safeSource = if (source == "REMOTE") "REMOTE" else "BUNDLED"
         val report = validator.validateJson(rawJson)
         if (!report.isValid || report.pack == null) {
             return DomainResult.Failure(
@@ -54,7 +58,7 @@ class ContentPackInstaller(
                 schemaVersion = pack.schemaVersion.toLong(),
                 ageGroupsJson = json.encodeToString(pack.ageGroups.map { it.name }),
                 checksumSha256 = checksum,
-                source = "BUNDLED",
+                source = safeSource,
                 status = "ACTIVE",
                 installedAt = nowStr,
                 activatedAt = nowStr,

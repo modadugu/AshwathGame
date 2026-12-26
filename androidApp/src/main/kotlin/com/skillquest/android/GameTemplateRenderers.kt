@@ -728,10 +728,18 @@ private fun GameCompletionCelebrationView(
                     fontWeight = FontWeight.ExtraBold,
                     color = Color(palette.tokenGoldHex)
                 )
+                val lvlLabel = if (result.newGameLevel == 0L) "Starter" else "Level ${result.newGameLevel}"
                 Text(
-                    "Adventure Game Progress: +${result.xpAwarded} XP (Game Level ${result.newGameLevel})",
+                    if (result.leveledUp) "LEVEL UP! Now Adventure $lvlLabel (${result.lifetimeEarnedTokens} lifetime tokens)" else "Adventure $lvlLabel (${result.lifetimeEarnedTokens} lifetime tokens)",
                     color = Color(palette.secondaryHex)
                 )
+                if (result.rewardBreakdownNote.isNotEmpty()) {
+                    Text(
+                        result.rewardBreakdownNote,
+                        fontSize = 13.sp,
+                        color = Color(palette.textSecondaryHex)
+                    )
+                }
                 Text(
                     "Academic Skill Status (Independent): ${result.updatedSkillStatus.name}",
                     color = Color(palette.textSecondaryHex)

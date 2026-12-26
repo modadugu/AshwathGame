@@ -9,20 +9,27 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import com.skillquest.core.authority.LocalAuthority
 import com.skillquest.core.crypto.RandomUuidGenerator
+import com.skillquest.core.domain.DomainError
+import com.skillquest.core.domain.DomainResult
 import com.skillquest.core.domain.EnforcementMechanism
 import com.skillquest.core.domain.EnforcementStatus
 import com.skillquest.core.domain.PlatformType
 import com.skillquest.core.ports.ClockPort
 import com.skillquest.core.ports.DeviceControlAdapter
 import com.skillquest.core.ports.HardwareSecretPort
+import com.skillquest.core.ports.RemoteHttpClientPort
 import com.skillquest.core.ports.SystemClockPort
 import com.skillquest.core.ports.UnverifiedDeviceControlAdapter
 import com.skillquest.db.SkillQuestDatabase
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.KeyStore
 import java.security.SecureRandom
 import javax.crypto.KeyGenerator
 import javax.crypto.Mac
 import javax.crypto.SecretKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Android SQLite driver configured in app-private storage (`skillquest.db`)
@@ -44,34 +51,7 @@ object AndroidDatabaseFactory {
                 }
             }
         )
-        driver.execute(
-            identifier = null,
-            sql = """
-                CREATE TABLE IF NOT EXISTS child_cosmetic_unlocks (
-                    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
-                    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
-                    item_id TEXT NOT NULL,
-                    category TEXT NOT NULL CHECK (category IN ('ACCESSORY', 'TITLE_BADGE', 'CARD_THEME')),
-                    unlocked_at TEXT NOT NULL,
-                    PRIMARY KEY (child_id, item_id)
-                )
-            """.trimIndent(),
-            parameters = 0
-        )
-        driver.execute(
-            identifier = null,
-            sql = """
-                CREATE TABLE IF NOT EXISTS child_equipped_cosmetics (
-                    family_id TEXT NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
-                    child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
-                    category TEXT NOT NULL CHECK (category IN ('ACCESSORY', 'TITLE_BADGE', 'CARD_THEME')),
-                    item_id TEXT NOT NULL,
-                    updated_at TEXT NOT NULL,
-                    PRIMARY KEY (child_id, category)
-                )
-            """.trimIndent(),
-            parameters = 0
-        )
+        SchemaUpgradeHelper.ensureUpToDate(driver)
         return driver
     }
 }
@@ -131,6 +111,52 @@ class AndroidKeystoreSecretPort(private val context: Context) : HardwareSecretPo
     }
 }
 
+/**
+ * HTTPS-only GitHub content pack fetcher for Parent-triggered Refresh Levels & Challenges.
+ * Restricted strictly to `raw.githubusercontent.com` and `api.github.com`.
+ */
+class AndroidGitHubHttpClient : RemoteHttpClientPort {
+    override val isEnabled: Boolean = true
+
+    override suspend fun getJson(path: String, headers: Map<String, String>): DomainResult<String> =
+        withContext(Dispatchers.IO) {
+            try {
+                val url = URL(path)
+                val host = url.host.lowercase()
+                if (url.protocol.lowercase() != "https" || (host != "raw.githubusercontent.com" && host != "api.github.com")) {
+                    return@withContext DomainResult.Failure(
+                        DomainError.Forbidden("Only HTTPS GitHub content URLs are allowed (got $path)")
+                    )
+                }
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 15_000
+                    readTimeout = 15_000
+                    useCaches = false
+                    setRequestProperty("User-Agent", "SkillQuestAndroid/1.0")
+                    headers.forEach { (k, v) -> setRequestProperty(k, v) }
+                }
+                try {
+                    val code = conn.responseCode
+                    if (code !in 200..299) {
+                        return@withContext DomainResult.Failure(
+                            DomainError.NotFound("GitHub returned HTTP $code for $path")
+                        )
+                    }
+                    val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    DomainResult.Success(body)
+                } finally {
+                    conn.disconnect()
+                }
+            } catch (e: Exception) {
+                DomainResult.Failure(DomainError.Conflict("Network error: ${e.message ?: "Unable to reach GitHub"}"))
+            }
+        }
+
+    override suspend fun postJson(path: String, bodyJson: String, headers: Map<String, String>): DomainResult<String> =
+        DomainResult.Failure(DomainError.Forbidden("POST requests are disabled in GitHub content client"))
+}
+
 object AndroidAuthorityFactory {
     fun create(
         context: Context,
@@ -154,7 +180,8 @@ object AndroidAuthorityFactory {
             clock = clock,
             ids = RandomUuidGenerator(),
             hardwareSecretPort = AndroidKeystoreSecretPort(context),
-            deviceAdapter = adapter
+            deviceAdapter = adapter,
+            remoteHttp = AndroidGitHubHttpClient()
         )
     }
 }

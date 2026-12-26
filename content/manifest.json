@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "repository": "modadugu/AshwathGame",
+  "branch": "main",
+  "packs": [
+    {
+      "packKey": "starter-worlds-pack",
+      "version": 4,
+      "minLevel": 1,
+      "maxLevel": 3,
+      "title": "Starter Adventure + Brain Teasers (Levels 1-3, Ages 6-13)",
+      "path": "content/packs/starter-v1/pack.json",
+      "ageGroups": [
+        "EXPLORER_4_6",
+        "BUILDER_6_7",
+        "ADVENTURER_7_9",
+        "PIONEER_10_11",
+        "CHAMPION_10_13"
+      ]
+    },
+    {
+      "packKey": "expansion-levels-4-7",
+      "version": 2,
+      "minLevel": 4,
+      "maxLevel": 7,
+      "title": "Frontier Expansion (Levels 4-7)",
+      "path": "content/packs/expansion-levels-4-7/pack.json",
+      "ageGroups": [
+        "BUILDER_6_7",
+        "ADVENTURER_7_9",
+        "PIONEER_10_11",
+        "CHAMPION_10_13"
+      ]
+    },
+    {
+      "packKey": "expansion-levels-8-11",
+      "version": 2,
+      "minLevel": 8,
+      "maxLevel": 11,
+      "title": "Mastery Galaxy (Levels 8-11)",
+      "path": "content/packs/expansion-levels-8-11/pack.json",
+      "ageGroups": [
+        "BUILDER_6_7",
+        "ADVENTURER_7_9",
+        "PIONEER_10_11",
+        "CHAMPION_10_13"
+      ]
+    },
+    {
+      "packKey": "expansion-levels-12-15",
+      "version": 1,
+      "minLevel": 12,
+      "maxLevel": 15,
+      "title": "Nebula Voyagers (Levels 12-15)",
+      "path": "content/packs/expansion-levels-12-15/pack.json",
+      "ageGroups": [
+        "BUILDER_6_7",
+        "ADVENTURER_7_9",
+        "PIONEER_10_11",
+        "CHAMPION_10_13"
+      ]
+    },
+    {
+      "packKey": "expansion-levels-16-19",
+      "version": 1,
+      "minLevel": 16,
+      "maxLevel": 19,
+      "title": "Quantum Quests (Levels 16-19)",
+      "path": "content/packs/expansion-levels-16-19/pack.json",
+      "ageGroups": [
+        "BUILDER_6_7",
+        "ADVENTURER_7_9",
+        "PIONEER_10_11",
+        "CHAMPION_10_13"
+      ]
+    },
+    {
+      "packKey": "expansion-levels-20-23",
+      "version": 1,
+      "minLevel": 20,
+      "maxLevel": 23,
+      "title": "Starlight Legends (Levels 20-23)",
+      "path": "content/packs/expansion-levels-20-23/pack.json",
+      "ageGroups": [
+        "BUILDER_6_7",
+        "ADVENTURER_7_9",
+        "PIONEER_10_11",
+        "CHAMPION_10_13"
+      ]
+    },
+    {
+      "packKey": "expansion-levels-24-27",
+      "version": 1,
+      "minLevel": 24,
+      "maxLevel": 27,
+      "title": "Hyperdrive Arena (Levels 24-27)",
+      "path": "content/packs/expansion-levels-24-27/pack.json",
+      "ageGroups": [
+        "BUILDER_6_7",
+        "ADVENTURER_7_9",
+        "PIONEER_10_11",
+        "CHAMPION_10_13"
+      ]
+    },
+    {
+      "packKey": "expansion-levels-28-31",
+      "version": 1,
+      "minLevel": 28,
+      "maxLevel": 31,
+      "title": "Supernova Summit (Levels 28-31)",
+      "path": "content/packs/expansion-levels-28-31/pack.json",
+      "ageGroups": [
+        "BUILDER_6_7",
+        "ADVENTURER_7_9",
+        "PIONEER_10_11",
+        "CHAMPION_10_13"
+      ]
+    },
+    {
+      "packKey": "expansion-levels-32-35",
+      "version": 1,
+      "minLevel": 32,
+      "maxLevel": 35,
+      "title": "Celestial Trials (Levels 32-35)",
+      "path": "content/packs/expansion-levels-32-35/pack.json",
+      "ageGroups": [
+        "BUILDER_6_7",
+        "ADVENTURER_7_9",
+        "PIONEER_10_11",
+        "CHAMPION_10_13"
+      ]
+    },
+    {
+      "packKey": "expansion-levels-36-39",
+      "version": 1,
+      "minLevel": 36,
+      "maxLevel": 39,
+      "title": "Infinity Forge (Levels 36-39)",
+      "path": "content/packs/expansion-levels-36-39/pack.json",
+      "ageGroups": [
+        "BUILDER_6_7",
+        "ADVENTURER_7_9",
+        "PIONEER_10_11",
+        "CHAMPION_10_13"
+      ]
+    },
+    {
+      "packKey": "expansion-levels-40-43",
+      "version": 1,
+      "minLevel": 40,
+      "maxLevel": 43,
+      "title": "Galactic Crown (Levels 40-43)",
+      "path": "content/packs/expansion-levels-40-43/pack.json",
+      "ageGroups": [
+        "BUILDER_6_7",
+        "ADVENTURER_7_9",
+        "PIONEER_10_11",
+        "CHAMPION_10_13"
+      ]
+    },
+    {
+      "packKey": "expansion-levels-44-47",
+      "version": 1,
+      "minLevel": 44,
+      "maxLevel": 47,
+      "title": "Mythic Odyssey (Levels 44-47)",
+      "path": "content/packs/expansion-levels-44-47/pack.json",
+      "ageGroups": [
+        "BUILDER_6_7",
+        "ADVENTURER_7_9",
+        "PIONEER_10_11",
+        "CHAMPION_10_13"
+      ]
+    },
+    {
+      "packKey": "expansion-levels-48-50",
+      "version": 1,
+      "minLevel": 48,
+      "maxLevel": 50,
+      "title": "Grand Level-50 Finale (Levels 48-50)",
+      "path": "content/packs/expansion-levels-48-50/pack.json",
+      "ageGroups": [
+        "BUILDER_6_7",
+        "ADVENTURER_7_9",
+        "PIONEER_10_11",
+        "CHAMPION_10_13"
+      ]
+    }
+  ]
+}

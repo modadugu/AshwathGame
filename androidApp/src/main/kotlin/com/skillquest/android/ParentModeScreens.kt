@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,14 +40,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.skillquest.android.enforcement.AndroidEnforcementRuntime
 import com.skillquest.core.authority.LocalAuthority
 import com.skillquest.core.crypto.RandomUuidGenerator
 import com.skillquest.core.domain.ActiveSessionView
 import com.skillquest.core.domain.AgeGroup
 import com.skillquest.core.domain.AuditLogEntry
+import com.skillquest.core.domain.ChildLevelHorizonView
 import com.skillquest.core.domain.ChildProgressOverview
 import com.skillquest.core.domain.ChildSummary
 import com.skillquest.core.domain.ContentPackSummaryView
+import com.skillquest.core.domain.ContentRefreshReportView
 import com.skillquest.core.domain.Difficulty
 import com.skillquest.core.domain.DomainResult
 import com.skillquest.core.domain.EmergencyLockScope
@@ -56,6 +60,7 @@ import com.skillquest.core.domain.ParentOverviewMetrics
 import com.skillquest.core.domain.RedemptionItemView
 import com.skillquest.core.domain.TransactionDirection
 import com.skillquest.core.theme.SkillQuestDesignTokens
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -88,6 +93,12 @@ fun ParentModeDashboardScreen(
     var auditEntries by remember { mutableStateOf<List<AuditLogEntry>>(emptyList()) }
     var childProgressMap by remember { mutableStateOf<Map<String, ChildProgressOverview>>(emptyMap()) }
     var childDifficultiesMap by remember { mutableStateOf<Map<String, Set<Difficulty>>>(emptyMap()) }
+    var childWorldsGateMap by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var childHorizons by remember { mutableStateOf<List<ChildLevelHorizonView>>(emptyList()) }
+    var githubRepo by remember { mutableStateOf("modadugu/AshwathGame") }
+    var githubBranch by remember { mutableStateOf("main") }
+    var isRefreshingLevels by remember { mutableStateOf(false) }
+    var lastRefreshReport by remember { mutableStateOf<ContentRefreshReportView?>(null) }
 
     var childName by remember { mutableStateOf("") }
     var birthYear by remember { mutableStateOf("2018") }
@@ -97,6 +108,15 @@ fun ParentModeDashboardScreen(
 
     var newRewardTitle by remember { mutableStateOf("") }
     var newRewardCost by remember { mutableStateOf("100") }
+    var tempUnlockMinutesText by remember { mutableStateOf("15") }
+    var tempUnlockRemainingSec by remember { mutableIntStateOf(AndroidEnforcementRuntime.remainingTemporaryUnlockSeconds()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            tempUnlockRemainingSec = AndroidEnforcementRuntime.remainingTemporaryUnlockSeconds()
+            delay(1000L)
+        }
+    }
 
     fun refreshAll() {
         scope.launch {
@@ -117,15 +137,19 @@ fun ParentModeDashboardScreen(
             }
             val map = mutableMapOf<String, ChildProgressOverview>()
             val diffMap = mutableMapOf<String, Set<Difficulty>>()
+            val gateMap = mutableMapOf<String, Int>()
             authority.family.listChildren(parentContext.familyId).forEach { c ->
                 when (val p = authority.skills.getChildProgressOverview(parentContext.familyId, c.id)) {
                     is DomainResult.Success -> map[c.id] = p.value
                     is DomainResult.Failure -> Unit
                 }
                 diffMap[c.id] = authority.family.getChildAllowedDifficulties(parentContext.familyId, c.id).toSet()
+                gateMap[c.id] = authority.family.getRequiredWorldsPerLevel(parentContext.familyId, c.id)
             }
             childProgressMap = map
             childDifficultiesMap = diffMap
+            childWorldsGateMap = gateMap
+            childHorizons = authority.contentSync.getChildrenLevelHorizons(parentContext.familyId, levelsAhead = 4)
         }
     }
 
@@ -200,6 +224,79 @@ fun ParentModeDashboardScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Refresh Levels & Challenges (GitHub)", fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "Fetches new challenges from GitHub ($githubRepo @ $githubBranch) and automatically adds the next 4 levels ahead of where each child stands.",
+                                fontSize = 12.sp,
+                                color = Color(tokens.textSecondaryHex)
+                            )
+                            childHorizons.forEach { h ->
+                                Text(
+                                    text = "• ${h.childName} (Lv.${h.currentLevel}) — Ready up to Lv.${h.highestInstalledLevel} · Next target: Lv.${h.nextTargetStartLevel}–${h.nextTargetEndLevel}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(
+                                    value = githubRepo,
+                                    onValueChange = { githubRepo = it },
+                                    label = { Text("GitHub Repo") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(2f)
+                                )
+                                OutlinedTextField(
+                                    value = githubBranch,
+                                    onValueChange = { githubBranch = it },
+                                    label = { Text("Branch") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Button(
+                                enabled = !isRefreshingLevels,
+                                onClick = {
+                                    isRefreshingLevels = true
+                                    feedback = "Refreshing levels & challenges from GitHub..."
+                                    scope.launch {
+                                        when (val res = authority.contentSync.refreshFromGitHubAndExpandLevels(
+                                            parentContext = parentContext,
+                                            repository = githubRepo,
+                                            branch = githubBranch,
+                                            levelsAhead = 4
+                                        )) {
+                                            is DomainResult.Success -> {
+                                                lastRefreshReport = res.value
+                                                feedback = res.value.statusMessage
+                                                refreshAll()
+                                            }
+                                            is DomainResult.Failure -> {
+                                                feedback = res.error.message
+                                            }
+                                        }
+                                        isRefreshingLevels = false
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (isRefreshingLevels) "Refreshing from GitHub..." else "Refresh Levels & Challenges (+4 Levels)")
+                            }
+                            lastRefreshReport?.let { rep ->
+                                Text(
+                                    text = "Added ${rep.newChallengesAdded} challenges · Total: ${rep.totalChallengesNow} challenges (${rep.totalQuestionsNow} questions)",
+                                    fontSize = 12.sp,
+                                    color = Color(tokens.accentHex),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(tokens.surfaceHex)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("PlayControl Device Enforcement", fontWeight = FontWeight.Bold)
                             Text(
                                 text = "Status: ${health?.status?.name ?: "NOT_CONNECTED"} (Hardware Verified: ${health?.hardwareVerified ?: false})",
@@ -235,6 +332,62 @@ fun ParentModeDashboardScreen(
                                                 refreshAll()
                                             }
                                         }) { Text("Revoke") }
+                                    }
+                                }
+                            }
+                            Text("Temporary Unlock Lift (Auto-Relock)", fontWeight = FontWeight.SemiBold)
+                            if (tempUnlockRemainingSec > 0) {
+                                val mins = tempUnlockRemainingSec / 60
+                                val secs = tempUnlockRemainingSec % 60
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Unlocked · Auto-locks in %02d:%02d".format(mins, secs),
+                                        color = Color(tokens.accentHex),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    OutlinedButton(onClick = {
+                                        AndroidEnforcementRuntime.endTemporaryUnlock()
+                                        tempUnlockRemainingSec = 0
+                                        feedback = "Apps locked again immediately."
+                                    }) { Text("Lock Now") }
+                                }
+                            } else {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(15, 30, 60).forEach { preset ->
+                                        FilterChip(
+                                            selected = tempUnlockMinutesText == "$preset",
+                                            onClick = { tempUnlockMinutesText = "$preset" },
+                                            label = { Text("${preset}m") }
+                                        )
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedTextField(
+                                        value = tempUnlockMinutesText,
+                                        onValueChange = { tempUnlockMinutesText = it.filter(Char::isDigit).take(3) },
+                                        label = { Text("Minutes") },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Button(onClick = {
+                                        val mins = tempUnlockMinutesText.toIntOrNull()
+                                        if (mins == null || mins < 1 || mins > 240) {
+                                            feedback = "Enter a number between 1 and 240 minutes."
+                                        } else {
+                                            AndroidEnforcementRuntime.startTemporaryUnlock(mins)
+                                            tempUnlockRemainingSec = AndroidEnforcementRuntime.remainingTemporaryUnlockSeconds()
+                                            feedback = "Lock lifted for $mins min — apps will automatically re-lock when time ends."
+                                        }
+                                    }) {
+                                        Text("Lift Lock")
                                     }
                                 }
                             }
@@ -300,12 +453,15 @@ fun ParentModeDashboardScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AgeGroup.entries.forEach { group ->
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                AgeGroup.entries.filter { it != AgeGroup.EXPLORER_4_6 }.forEach { group ->
                                     FilterChip(
                                         selected = selectedAgeGroup == group,
                                         onClick = { selectedAgeGroup = group },
-                                        label = { Text(group.name.substringBefore('_')) }
+                                        label = { Text(SkillQuestDesignTokens.forAgeGroup(group).label.substringBefore(" ")) }
                                     )
                                 }
                             }
@@ -368,8 +524,10 @@ fun ParentModeDashboardScreen(
                                     text = "${child.displayName} · ${child.ageGroup.name} · Grade ${child.gradeLevel}",
                                     fontWeight = FontWeight.Bold
                                 )
+                                val lvl = prog?.gameLevel ?: child.gameLevel
+                                val lvlLabel = if (lvl == 0L) "Starter" else "Lv.$lvl"
                                 Text(
-                                    text = "Adventure Game Lv.${prog?.gameLevel ?: child.gameLevel} (${prog?.gameXp ?: child.gameXp} XP) · Games Passed: ${prog?.totalGamesPassed ?: 0}",
+                                    text = "Adventure $lvlLabel (${prog?.lifetimeEarnedTokens ?: child.gameXp} lifetime tokens · Worlds ${prog?.completedWorldsForNextLevel ?: 0}/${prog?.requiredWorldsForNextLevel ?: 3}) · Games Passed: ${prog?.totalGamesPassed ?: 0}",
                                     color = Color(tokens.textSecondaryHex)
                                 )
                                 Text(
@@ -399,6 +557,25 @@ fun ParentModeDashboardScreen(
                                                 }
                                             },
                                             label = { Text(diff.name) }
+                                        )
+                                    }
+                                }
+                                val activeGate = childWorldsGateMap[child.id] ?: 3
+                                Text("Worlds Required to Level Up:", fontSize = 12.sp, color = Color(tokens.textSecondaryHex))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(3, 4, 5).forEach { count ->
+                                        FilterChip(
+                                            selected = activeGate == count,
+                                            onClick = {
+                                                when (val r = authority.family.setRequiredWorldsPerLevel(parentContext, child.id, count)) {
+                                                    is DomainResult.Success -> {
+                                                        feedback = "Set ${child.displayName}'s level-up gate to ${r.value} worlds."
+                                                        refreshAll()
+                                                    }
+                                                    is DomainResult.Failure -> feedback = r.error.message
+                                                }
+                                            },
+                                            label = { Text(if (count == 5) "All 5" else "$count Worlds") }
                                         )
                                     }
                                 }
@@ -438,7 +615,7 @@ fun ParentModeDashboardScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Create Family Reward (Redeemable in MVP)", fontWeight = FontWeight.Bold)
+                            Text("Create Family Reward", fontWeight = FontWeight.Bold)
                             OutlinedTextField(
                                 value = newRewardTitle,
                                 onValueChange = { newRewardTitle = it },

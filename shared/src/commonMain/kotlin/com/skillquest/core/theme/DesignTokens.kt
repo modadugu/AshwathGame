@@ -24,7 +24,7 @@ data class ThemePaletteTokens(
 
 object SkillQuestDesignTokens {
     val explorer4To6 = ThemePaletteTokens(
-        label = "Explorer (Ages 4-6)",
+        label = "Explorer (Ages 4-5)",
         minTouchTargetDp = 64,
         cornerRadiusDp = 24,
         bodyFontSizeSp = 20,
@@ -43,8 +43,28 @@ object SkillQuestDesignTokens {
         dangerHex = 0xFFEF4444
     )
 
+    val builder6To7 = ThemePaletteTokens(
+        label = "Builder (Ages 6-7)",
+        minTouchTargetDp = 58,
+        cornerRadiusDp = 20,
+        bodyFontSizeSp = 18,
+        headlineFontSizeSp = 28,
+        audioInstructionsDefault = true,
+        backgroundHex = 0xFFF0FDF4,
+        surfaceHex = 0xFFFFFFFF,
+        primaryHex = 0xFF059669,
+        onPrimaryHex = 0xFFFFFFFF,
+        secondaryHex = 0xFF0EA5E9,
+        accentHex = 0xFFF59E0B,
+        textPrimaryHex = 0xFF14532D,
+        textSecondaryHex = 0xFF475569,
+        tokenGoldHex = 0xFFD97706,
+        successHex = 0xFF10B981,
+        dangerHex = 0xFFEF4444
+    )
+
     val adventurer7To9 = ThemePaletteTokens(
-        label = "Adventurer (Ages 7-9)",
+        label = "Adventurer (Ages 8-9)",
         minTouchTargetDp = 52,
         cornerRadiusDp = 18,
         bodyFontSizeSp = 17,
@@ -63,8 +83,28 @@ object SkillQuestDesignTokens {
         dangerHex = 0xFFDC2626
     )
 
+    val pioneer10To11 = ThemePaletteTokens(
+        label = "Pioneer (Ages 10-11)",
+        minTouchTargetDp = 48,
+        cornerRadiusDp = 15,
+        bodyFontSizeSp = 16,
+        headlineFontSizeSp = 25,
+        audioInstructionsDefault = false,
+        backgroundHex = 0xFFF5F3FF,
+        surfaceHex = 0xFFFFFFFF,
+        primaryHex = 0xFF7C3AED,
+        onPrimaryHex = 0xFFFFFFFF,
+        secondaryHex = 0xFFEC4899,
+        accentHex = 0xFF06B6D4,
+        textPrimaryHex = 0xFF1E1B4B,
+        textSecondaryHex = 0xFF475569,
+        tokenGoldHex = 0xFFD97706,
+        successHex = 0xFF059669,
+        dangerHex = 0xFFDC2626
+    )
+
     val champion10To13 = ThemePaletteTokens(
-        label = "Champion (Ages 10-13)",
+        label = "Champion (Ages 12-13)",
         minTouchTargetDp = 44,
         cornerRadiusDp = 12,
         bodyFontSizeSp = 15,
@@ -105,7 +145,9 @@ object SkillQuestDesignTokens {
 
     fun forAgeGroup(ageGroup: AgeGroup): ThemePaletteTokens = when (ageGroup) {
         AgeGroup.EXPLORER_4_6 -> explorer4To6
+        AgeGroup.BUILDER_6_7 -> builder6To7
         AgeGroup.ADVENTURER_7_9 -> adventurer7To9
+        AgeGroup.PIONEER_10_11 -> pioneer10To11
         AgeGroup.CHAMPION_10_13 -> champion10To13
     }
 }

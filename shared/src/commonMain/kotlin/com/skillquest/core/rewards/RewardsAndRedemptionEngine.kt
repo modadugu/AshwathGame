@@ -100,8 +100,8 @@ class RewardsAndRedemptionEngine(
     }
 
     /**
-     * Seeds default PlayControl app-time catalog entries (`Minecraft`, `Roblox`, `YouTube` with
-     * PRD §7.4 default tiers 15m/20t, 30m/35t, 60m/65t) + 2 starter family rewards for a child
+     * Seeds default PlayControl app-time catalog entries (`Minecraft`, `Roblox`, `Fortnite`, `YouTube`
+     * with 10m/50t, 30m/100t, 60m/200t tiers) + 2 starter family rewards for a child
      * so the Rewards Store immediately demonstrates both working family rewards AND honest `NOT_CONNECTED`
      * app-time badges (ADR-006).
      */
@@ -112,6 +112,7 @@ class RewardsAndRedemptionEngine(
         val existingRewards = db.skillQuestQueries.selectActiveRewardsByFamily(parentContext.familyId).executeAsList()
             .filter { it.child_id == null || it.child_id == childId }
         if (existingRewards.isNotEmpty()) {
+            ensureDefaultAppReward(parentContext.familyId, childId, "fortnite", "Fortnite", "com.epicgames.fortnite")
             return DomainResult.Success(Unit)
         }
 
@@ -121,53 +122,69 @@ class RewardsAndRedemptionEngine(
         val defaultApps = listOf(
             Triple("minecraft", "Minecraft", "com.mojang.minecraftpe"),
             Triple("roblox", "Roblox", "com.roblox.client"),
+            Triple("fortnite", "Fortnite", "com.epicgames.fortnite"),
             Triple("youtube", "YouTube", "com.google.android.youtube")
         )
-        val nowStr = clock.nowUtc().toString()
-
-        db.transaction {
-            for ((key, name, pkg) in defaultApps) {
-                val appId = ids.newUuid()
-                db.skillQuestQueries.insertControlledApplication(
-                    id = appId,
-                    familyId = parentContext.familyId,
-                    childId = childId,
-                    catalogKey = key,
-                    displayName = name,
-                    platform = "ANDROID",
-                    platformIdentifier = pkg,
-                    iosTokenBlob = null,
-                    iosTokenSha256 = null,
-                    status = "APPROVED_FOR_REWARDS",
-                    createdAt = nowStr,
-                    updatedAt = nowStr
-                )
-                val rewardId = ids.newUuid()
-                db.skillQuestQueries.insertReward(
-                    id = rewardId,
-                    familyId = parentContext.familyId,
-                    childId = childId,
-                    type = "APP_TIME",
-                    title = "$name Play Time",
-                    controlledAppId = appId,
-                    createdAt = nowStr,
-                    updatedAt = nowStr
-                )
-                // Rebalanced default pricing (100 tokens per 10 mins): 10m=100, 30m=275, 60m=500
-                listOf(10L to 100L, 30L to 275L, 60L to 500L).forEach { (mins, cost) ->
-                    db.skillQuestQueries.insertRewardPriceTier(
-                        id = ids.newUuid(),
-                        familyId = parentContext.familyId,
-                        rewardId = rewardId,
-                        durationMinutes = mins,
-                        tokenCost = cost,
-                        createdAt = nowStr,
-                        updatedAt = nowStr
-                    )
-                }
-            }
+        for ((key, name, pkg) in defaultApps) {
+            ensureDefaultAppReward(parentContext.familyId, childId, key, name, pkg)
         }
         return DomainResult.Success(Unit)
+    }
+
+    private fun ensureDefaultAppReward(
+        familyId: String,
+        childId: String,
+        catalogKey: String,
+        displayName: String,
+        packageName: String
+    ) {
+        val existingForChild = db.skillQuestQueries.selectActiveRewardsByFamily(familyId).executeAsList()
+            .filter { it.child_id == null || it.child_id == childId }
+        val targetTitle = "$displayName Play Time"
+        if (existingForChild.any { it.type == "APP_TIME" && it.title.equals(targetTitle, ignoreCase = true) }) {
+            return
+        }
+        val nowStr = clock.nowUtc().toString()
+        db.transaction {
+            val appId = ids.newUuid()
+            db.skillQuestQueries.insertControlledApplication(
+                id = appId,
+                familyId = familyId,
+                childId = childId,
+                catalogKey = catalogKey,
+                displayName = displayName,
+                platform = "ANDROID",
+                platformIdentifier = packageName,
+                iosTokenBlob = null,
+                iosTokenSha256 = null,
+                status = "APPROVED_FOR_REWARDS",
+                createdAt = nowStr,
+                updatedAt = nowStr
+            )
+            val rewardId = ids.newUuid()
+            db.skillQuestQueries.insertReward(
+                id = rewardId,
+                familyId = familyId,
+                childId = childId,
+                type = "APP_TIME",
+                title = targetTitle,
+                controlledAppId = appId,
+                createdAt = nowStr,
+                updatedAt = nowStr
+            )
+            // Pricing tiers: 10m = 50 tokens, 30m = 100 tokens, 60m = 200 tokens
+            listOf(10L to 50L, 30L to 100L, 60L to 200L).forEach { (mins, cost) ->
+                db.skillQuestQueries.insertRewardPriceTier(
+                    id = ids.newUuid(),
+                    familyId = familyId,
+                    rewardId = rewardId,
+                    durationMinutes = mins,
+                    tokenCost = cost,
+                    createdAt = nowStr,
+                    updatedAt = nowStr
+                )
+            }
+        }
     }
 
     suspend fun listRewardsForChild(childContext: ChildContext): List<RewardStoreItemView> {
@@ -178,15 +195,54 @@ class RewardsAndRedemptionEngine(
         val health = deviceAdapter.getDeviceStatus(activeChildId = childContext.childId)
         val enforcementReady = health.status == EnforcementStatus.ACTIVE && health.hardwareVerified
 
-        val rewards = db.skillQuestQueries.selectActiveRewardsByFamily(childContext.familyId).executeAsList()
+        var rewards = db.skillQuestQueries.selectActiveRewardsByFamily(childContext.familyId).executeAsList()
             .filter { it.child_id == null || it.child_id == childContext.childId }
 
+        // Backfill Fortnite automatically for existing child profiles that already have default seeded games
+        val hasDefaultSeededGames = rewards.any {
+            it.type == "APP_TIME" && (it.title.contains("Minecraft", ignoreCase = true) || it.title.contains("Roblox", ignoreCase = true))
+        }
+        if (hasDefaultSeededGames && rewards.none { it.title.contains("Fortnite", ignoreCase = true) }) {
+            ensureDefaultAppReward(childContext.familyId, childContext.childId, "fortnite", "Fortnite", "com.epicgames.fortnite")
+            rewards = db.skillQuestQueries.selectActiveRewardsByFamily(childContext.familyId).executeAsList()
+                .filter { it.child_id == null || it.child_id == childContext.childId }
+        }
+
         val items = mutableListOf<RewardStoreItemView>()
+        val nowStr = clock.nowUtc().toString()
         for (reward in rewards) {
-            val tiers = db.skillQuestQueries.selectPriceTiersByReward(
+            var tiers = db.skillQuestQueries.selectPriceTiersByReward(
                 familyId = childContext.familyId,
                 rewardId = reward.id
             ).executeAsList()
+
+            // Auto-migrate previous default App-Time price tiers (10m/100t, 30m/275t, 60m/500t) to 50t/100t/200t
+            if (reward.type == "APP_TIME") {
+                var migrated = false
+                for (tier in tiers) {
+                    val updatedCost = when {
+                        tier.duration_minutes == 10L && tier.token_cost == 100L -> 50L
+                        tier.duration_minutes == 30L && tier.token_cost == 275L -> 100L
+                        tier.duration_minutes == 60L && tier.token_cost == 500L -> 200L
+                        else -> null
+                    }
+                    if (updatedCost != null) {
+                        db.skillQuestQueries.updateRewardPriceTierCost(
+                            tokenCost = updatedCost,
+                            updatedAt = nowStr,
+                            familyId = childContext.familyId,
+                            tierId = tier.id
+                        )
+                        migrated = true
+                    }
+                }
+                if (migrated) {
+                    tiers = db.skillQuestQueries.selectPriceTiersByReward(
+                        familyId = childContext.familyId,
+                        rewardId = reward.id
+                    ).executeAsList()
+                }
+            }
 
             for (tier in tiers) {
                 val (availability, note) = when {
